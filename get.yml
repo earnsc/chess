@@ -1,0 +1,16 @@
+name: get-engine
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -L -o stockfish-19-lite-single.wasm https://github.com/nmrugg/stockfish.js/releases/download/v19.0.0/stockfish-19-lite-single.wasm
+          git config user.name bot
+          git config user.email bot@bot.com
+          git add .
+          git commit -m wasm || exit 0
+          git push
