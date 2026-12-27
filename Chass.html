@@ -1,0 +1,3449 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Arena | حلبة الشطرنج</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0f1115;color:#f3f4f6;font-family:sans-serif;
+ padding:12px 10px 90px;text-align:center;transition:.25s}
+body.light{background:#eef1f6;color:#14181f}
+h1{margin:10px 0 4px;font-size:30px}
+h2{margin:6px 0 12px}
+h3{margin:14px 0 8px;color:#f5c518}
+body.light h3{color:#92600a}
+.card{background:#1a1e26;border:1px solid #343b48;border-radius:16px;
+ max-width:540px;margin:12px auto;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+body.light .card{background:#fff;border-color:#d4dae3}
+input,select,textarea{width:100%;padding:12px;margin:6px 0;border-radius:11px;
+ border:1px solid #f5c518;background:#12151c;color:#fff;font-size:16px}
+body.light input,body.light select,body.light textarea{background:#fff;color:#14181f}
+textarea{min-height:80px;resize:vertical}
+button{background:#f5c518;color:#111;border:none;padding:11px 16px;border-radius:22px;
+ font-weight:bold;font-size:15px;cursor:pointer;margin:4px}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45}
+.green{background:#22c55e;color:#fff}
+.red{background:#ef4444;color:#fff}
+.blue{background:#0ea5e9;color:#fff}
+.gray{background:#3a4150;color:#fff}
+.wide{width:100%;margin:6px 0}
+label{display:block;text-align:right;color:#f5c518;font-weight:bold;margin-top:12px}
+body.light label{color:#92600a}
+.hidden{display:none !important}
+.msg{min-height:22px;color:#facc15;font-weight:bold;font-size:14px}
+body.light .msg{color:#92600a}
+.stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;max-width:540px;margin:10px auto}
+.stat{background:#1a1e26;border:1px solid #343b48;border-radius:13px;
+ padding:9px 6px;min-width:100px;flex:1;font-size:13px;line-height:1.6}
+body.light .stat{background:#fff;border-color:#d4dae3}
+.stat b{font-size:18px;color:#f5c518}
+body.light .stat b{color:#92600a}
+.games{display:flex;flex-direction:column;gap:10px}
+.gameBtn{width:100%;display:flex;align-items:center;gap:12px;text-align:right;
+ padding:15px;border-radius:16px;font-size:18px;margin:0}
+.gameBtn .ic{font-size:30px;width:42px;text-align:center}
+.gameBtn small{display:block;font-size:13px;font-weight:normal;opacity:.85;margin-top:3px}
+#themeBtn{position:fixed;left:10px;top:50%;width:50px;height:50px;border-radius:50%;
+ padding:0;margin:0;font-size:24px;z-index:90;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#toast{position:fixed;bottom:78px;left:50%;margin-right:-50%;
+ transform:translateX(50%);background:#f5c518;color:#111;padding:11px 18px;
+ border-radius:24px;font-weight:bold;z-index:120;max-width:92%;display:none}
+#bottomNav{position:fixed;left:0;right:0;bottom:0;z-index:80;display:none;
+ background:#14181f;border-top:2px solid #f5c518;padding:5px 2px}
+body.light #bottomNav{background:#fff}
+#bottomNav button{flex:1;background:transparent;color:inherit;margin:0;
+ padding:5px 0;font-size:10px;border-radius:0;line-height:1.4}
+#bottomNav button span{display:block;font-size:21px}
+#board{width:min(94vw,440px);margin:12px auto;display:grid;direction:ltr;
+ grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
+ border:8px solid #6b4423;border-radius:10px;overflow:hidden;
+ box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;
+ cursor:pointer;user-select:none;aspect-ratio:1}
+.sq .piece{font-size:clamp(28px,8.6vw,46px);line-height:1;pointer-events:none;
+ text-shadow:0 2px 2px rgba(0,0,0,.45)}
+.sq .coord{position:absolute;font-size:9px;font-weight:bold;opacity:.75;pointer-events:none}
+.coordF{right:3px;bottom:2px}
+.coordR{left:3px;top:2px}
+.sq.lightSq{background:#f0d9b5;color:#946f51}
+.sq.darkSq{background:#b58863;color:#f0d9b5}
+.sq.sel{box-shadow:inset 0 0 0 4px #22c55e}
+.sq.last{box-shadow:inset 0 0 0 4px #facc15}
+.sq.checkSq{background:#f87171 !important}
+.sq.hint:after{content:"";position:absolute;width:27%;height:27%;border-radius:50%;
+ background:rgba(14,165,233,.65);pointer-events:none}
+.sq.hint.cap:after{width:84%;height:84%;background:transparent;
+ border:4px solid rgba(239,68,68,.75)}
+.captured{min-height:26px;font-size:20px;letter-spacing:2px;direction:ltr}
+#movesList{text-align:right;max-height:110px;overflow-y:auto;font-size:14px;line-height:1.9}
+#evalBar{height:16px;background:#111;border:1px solid #555;border-radius:9px;
+ overflow:hidden;direction:ltr;margin:8px 0}
+#evalFill{height:100%;background:#f8fafc;width:50%;transition:.4s}
+.chatBox{text-align:right;max-height:210px;overflow-y:auto;background:#12151c;
+ border:1px solid #343b48;border-radius:11px;padding:9px;margin:9px 0}
+body.light .chatBox{background:#f6f8fb}
+.chatMsg{margin:6px 0;padding:8px;background:#232936;border-radius:10px;overflow-wrap:anywhere}
+body.light .chatMsg{background:#e5eaf1}
+.chatMsg b{color:#f5c518}
+body.light .chatMsg b{color:#92600a}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border:1px solid #343b48;padding:7px}
+tr.meRow{background:rgba(245,197,24,.18);font-weight:bold}
+.modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.75);
+ display:flex;align-items:center;justify-content:center;z-index:110}
+.modalBox{background:#1e242f;padding:20px;border-radius:16px;border:2px solid #f5c518}
+body.light .modalBox{background:#fff}
+.promoBtn{font-size:40px;width:64px;height:64px}
+.big{font-size:30px;font-weight:bold;line-height:1.6}
+.optionBtn{display:block;width:100%;margin:8px 0;background:#2a303d;color:#fff;
+ border:1px solid #f5c518;text-align:right}
+body.light .optionBtn{background:#fff;color:#14181f}
+#connectBoard{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;direction:ltr;
+ max-width:400px;margin:14px auto;background:#155eef;padding:11px;border-radius:16px}
+.cell{aspect-ratio:1;border-radius:50%;background:#e5e7eb;cursor:pointer;
+ box-shadow:inset 0 3px 7px rgba(0,0,0,.3)}
+.redDisc{background:radial-gradient(circle at 35% 30%,#fca5a5,#ef4444 60%,#991b1b)}
+.yellowDisc{background:radial-gradient(circle at 35% 30%,#fef08a,#facc15 60%,#a16207)}
+#snakeBoard{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;direction:ltr;
+ max-width:520px;margin:14px auto;background:#78350f;padding:7px;border-radius:16px}
+.snakeCell{position:relative;aspect-ratio:1;border-radius:7px;color:#111;font-weight:bold;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.snakeCell .num{position:absolute;top:1px;left:3px;font-size:9px;opacity:.75}
+.snakeCell .mark{font-size:14px;line-height:1}
+.snakeCell .dest{font-size:8px;line-height:1}
+.token{font-size:15px;line-height:1;min-height:16px}
+.post{text-align:right}
+.post img,.post video{width:100%;max-height:420px;object-fit:contain;
+ border-radius:12px;background:#000}
+.postText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+.comment{background:#232936;border-radius:10px;padding:8px;margin:6px 0;overflow-wrap:anywhere}
+body.light .comment{background:#e5eaf1}
+.postHead{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.avatar{width:44px;height:44px;border-radius:50%;background:#2a303d;border:2px solid #f5c518;
+ display:flex;align-items:center;justify-content:center;font-size:23px;flex-shrink:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;
+ background:rgba(127,140,160,.12);border-radius:11px;padding:9px 12px;margin:6px 0;text-align:right}
+.badge{display:inline-block;background:#2a303d;border:1px solid #f5c518;color:#f5c518;
+ border-radius:14px;padding:2px 10px;margin:2px;font-size:12px}
+body.light .badge{background:#fff}
+.progress{height:14px;background:#2a303d;border-radius:8px;overflow:hidden;margin:7px 0}
+.progress div{height:100%;background:#22c55e;transition:.4s}
+.notifDot{background:#ef4444;color:#fff;border-radius:50%;font-size:10px;padding:1px 6px}
+</style>
+</head>
+<body>
+<button id="themeBtn" onclick="toggleTheme()">☀️</button>
+<div id="toast"></div>
+<section id="authScreen">
+<h1>♟️ Chess Arena</h1>
+<p>حلبة الشطرنج والألعاب والمنتدى</p>
+<div class="stats">
+<div class="stat">👥 المستخدمين<br><b id="usersCount">0</b></div>
+<div class="stat">🟢 المتصلين الآن<br><b id="onlineCount">0</b></div>
+</div>
+<div class="card">
+<h2>تسجيل الدخول</h2>
+<input id="loginUser" placeholder="اسم المستخدم بالإنجليزية" autocomplete="username">
+<input id="loginPass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+<button class="green wide" onclick="login()">دخول</button>
+<p class="msg" id="loginMsg"></p>
+</div>
+<div class="card">
+<h2>إنشاء حساب</h2>
+<input id="regUser" placeholder="اسم مستخدم جديد بالإنجليزية" autocomplete="username">
+<input id="regPass" type="password" placeholder="كلمة المرور، 6 أحرف على الأقل" autocomplete="new-password">
+<input id="regPass2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password">
+<button class="blue wide" onclick="register()">إنشاء الحساب</button>
+<p class="msg" id="regMsg"></p>
+</div>
+</section>
+
+<section id="homeScreen" class="hidden">
+<h1>♟️ Chess Arena</h1>
+<p>مرحبًا <b id="currentUserName"></b></p>
+<div class="stats">
+<div class="stat">⭐ تقييمي<br><b id="myRating">1200</b></div>
+<div class="stat">🪙 عملاتي<br><b id="myCoins">0</b></div>
+<div class="stat">🏆 فوز<br><b id="winsCount">0</b></div>
+<div class="stat">🤝 تعادل<br><b id="drawsCount">0</b></div>
+<div class="stat">❌ خسارة<br><b id="lossesCount">0</b></div>
+<div class="stat">🟢 متصلين<br><b id="onlineCount2">0</b></div>
+</div>
+<div class="card">
+<h2>اختر اللعبة</h2>
+<div class="games">
+<button class="gameBtn green" onclick="scrollToId('chessSettings')">
+<span class="ic">♟️</span><span>الشطرنج<small>بوت، أونلاين، عشوائي، لاعبان، ألغاز، بطولة</small></span></button>
+<button class="gameBtn blue" onclick="showScreen('connectScreen')">
+<span class="ic">🔴</span><span>أربعة على التوالي<small>أونلاين أو لاعبان على نفس الجهاز</small></span></button>
+<button class="gameBtn" onclick="showScreen('diceScreen')">
+<span class="ic">🎲</span><span>سباق النرد<small>حتى 6 لاعبين</small></span></button>
+<button class="gameBtn red" onclick="showScreen('challengeScreen')">
+<span class="ic">⚡</span><span>تحدي الحساب<small>سرعة ودقة حتى 10 نقاط</small></span></button>
+<button class="gameBtn blue" onclick="showScreen('quizScreen')">
+<span class="ic">🧠</span><span>تحدي المعلومات<small>فردي، ضد الوحش، أو أونلاين</small></span></button>
+<button class="gameBtn green" onclick="showScreen('snakeScreen')">
+<span class="ic">🐍</span><span>السلم والثعبان<small>كمبيوتر، أونلاين، أو حتى 5 لاعبين</small></span></button>
+<button class="gameBtn blue" onclick="openForum()">
+<span class="ic">📰</span><span>المنتدى<small>منشورات وصور وفيديو وتعليقات</small></span></button>
+<button class="gameBtn gray" onclick="openProfile()">
+<span class="ic">👤</span><span>بروفايلي والأصدقاء<small>إنجازات ومهام وإشعارات</small></span></button>
+</div>
+</div>
+
+<div class="card" id="chessSettings">
+<h2>♟️ إعدادات الشطرنج</h2>
+<label>وضع اللعب</label>
+<select id="mode" onchange="toggleMode()">
+<option value="bot">ضد بوت</option>
+<option value="online">أونلاين برمز غرفة</option>
+<option value="random">خصم عشوائي</option>
+<option value="local">لاعبان على نفس الجهاز</option>
+<option value="puzzle">ألغاز شطرنج</option>
+<option value="endgame">تدريب نهايات</option>
+<option value="tournament">بطولة سداسية</option>
+<option value="ranking">تصنيف اللاعبين والبوتات</option>
+</select>
+<div id="onlineSetup" class="hidden">
+<button class="blue" onclick="createChessRoom()">إنشاء غرفة</button>
+<input id="roomCode" placeholder="رمز الغرفة">
+<button class="green" onclick="joinChessRoom()">دخول الغرفة</button>
+<button class="red" onclick="randomMatch('chess')">🎲 خصم عشوائي</button>
+<p class="msg" id="roomMsg"></p>
+</div>
+<label>لونك</label>
+<select id="colorSel">
+<option value="w">الأبيض</option>
+<option value="b">الأسود</option>
+<option value="random">عشوائي</option>
+</select>
+<label>وقت المباراة لكل لاعب</label>
+<select id="timeSel">
+<option value="60">دقيقة</option>
+<option value="180">3 دقائق</option>
+<option value="600" selected>10 دقائق</option>
+<option value="0">بدون وقت</option>
+</select>
+<label>اختر البوت</label>
+<select id="botSel"></select>
+<button class="green wide" onclick="startChess()">ابدأ المباراة</button>
+<button class="blue wide" onclick="startLocalChess()">👥 لاعبان على نفس الجهاز</button>
+</div>
+
+<div id="tournamentSetup" class="card hidden">
+<h2>🏆 البطولة السداسية</h2>
+<input id="tp1" value="اللاعب 1"><input id="tp2" value="اللاعب 2">
+<input id="tp3" value="اللاعب 3"><input id="tp4" value="اللاعب 4">
+<input id="tp5" value="اللاعب 5"><input id="tp6" value="اللاعب 6">
+<button class="green wide" onclick="startTournament()">بدء البطولة</button>
+</div>
+<div id="rankingBox" class="card hidden">
+<h2>🌍 تصنيف اللاعبين والبوتات</h2>
+<div id="rankingTable"></div>
+</div>
+</section>
+<section id="chessScreen" class="hidden">
+<h2 id="opponentTitle">مباراة شطرنج</h2>
+<p id="tournamentInfo"></p>
+<div>
+<button onclick="goHome()">🏠 الرئيسية</button>
+<button class="red" onclick="newChessGame()">مباراة جديدة</button>
+<button class="blue" onclick="offerDraw()">عرض تعادل</button>
+<button class="gray" onclick="resign()">استسلام</button>
+<button onclick="undoMove()">↩️ تراجع</button>
+<button class="blue" onclick="flipBoard()">🔄 اقلب اللوحة</button>
+</div>
+<p class="big" id="timerText">10:00 - 10:00</p>
+<div class="card" id="status">دور الأبيض</div>
+<div id="drawBox" class="card hidden">
+<p id="drawText"></p>
+<button class="green" onclick="answerDraw(true)">قبول التعادل</button>
+<button class="red" onclick="answerDraw(false)">رفض</button>
+</div>
+<div class="captured" id="capturedTop"></div>
+<div id="board"></div>
+<div class="captured" id="capturedBottom"></div>
+<div class="card">
+<div>تقييم الموقف: <b id="evalText">0.0</b></div>
+<div id="evalBar"><div id="evalFill"></div></div>
+<h3>النقلات</h3>
+<div id="movesList">لسه مفيش نقلات</div>
+</div>
+<div id="tournamentBox" class="card hidden"></div>
+<div class="card">
+<h3>💬 شات المباراة</h3>
+<div class="chatBox" id="chessChat"></div>
+<input id="chessChatInput" placeholder="اكتب رسالة">
+<button class="blue wide" onclick="sendChat('chess')">إرسال</button>
+</div>
+</section>
+
+<div id="promoModal" class="modal hidden">
+<div class="modalBox">
+<h3>اختر قطعة الترقية</h3>
+<button class="promoBtn" onclick="choosePromotion('q')">♛</button>
+<button class="promoBtn" onclick="choosePromotion('r')">♜</button>
+<button class="promoBtn" onclick="choosePromotion('b')">♝</button>
+<button class="promoBtn" onclick="choosePromotion('n')">♞</button>
+</div>
+</div>
+
+<section id="connectScreen" class="hidden">
+<h2>🔴 أربعة على التوالي</h2>
+<div class="card">
+<button class="green wide" onclick="startLocalConnect()">👥 لاعبان على نفس الجهاز</button>
+<button class="blue" onclick="createOtherRoom('connect')">إنشاء غرفة</button>
+<input id="connectCode" placeholder="رمز الغرفة">
+<button class="green" onclick="joinOtherRoom('connect')">دخول الغرفة</button>
+<button class="red" onclick="randomMatch('connect')">🎲 خصم عشوائي</button>
+<p class="msg" id="connectMsg"></p>
+</div>
+<p class="big" id="connectStatus">دور الأحمر 🔴</p>
+<div id="connectBoard"></div>
+<button class="red" onclick="resetConnect()">مباراة جديدة</button>
+<button onclick="goHome()">🏠 الرئيسية</button>
+<div class="card"><h3>💬 الشات</h3><div class="chatBox" id="connectChat"></div>
+<input id="connectChatInput" placeholder="اكتب رسالة">
+<button class="blue wide" onclick="sendChat('connect')">إرسال</button></div>
+</section>
+
+<section id="diceScreen" class="hidden">
+<h2>🎲 سباق النرد</h2>
+<p>أول لاعب يوصل 30 نقطة يكسب، ولو جبت 6 تلعب تاني.</p>
+<div class="card">
+<label>عدد اللاعبين</label>
+<select id="dicePlayers">
+<option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+</select>
+<button class="green wide" onclick="startLocalDice()">👥 العب على نفس الجهاز</button>
+<button class="blue" onclick="createOtherRoom('dice')">إنشاء غرفة</button>
+<input id="diceCode" placeholder="رمز الغرفة">
+<button class="green" onclick="joinOtherRoom('dice')">دخول الغرفة</button>
+<button class="red" onclick="randomMatch('dice')">🎲 لاعبون عشوائيون</button>
+<p class="msg" id="diceMsg"></p>
+</div>
+<div class="card">
+<p id="diceStatus">ابدأ اللعب</p>
+<div class="big" id="diceFace">🎲</div>
+<div id="diceScores"></div>
+<button class="green" onclick="rollDice()">ارمِ النرد</button>
+<button class="red" onclick="resetDice()">مباراة جديدة</button>
+<button onclick="goHome()">🏠 الرئيسية</button>
+</div>
+<div class="card"><h3>💬 الشات</h3><div class="chatBox" id="diceChat"></div>
+<input id="diceChatInput" placeholder="اكتب رسالة">
+<button class="blue wide" onclick="sendChat('dice')">إرسال</button></div>
+</section>
+
+<section id="challengeScreen" class="hidden">
+<h2>⚡ تحدي الحساب السريع</h2>
+<p>أول إجابة صح تاخد نقطة، والفائز يوصل 10 نقاط.</p>
+<div class="card">
+<label>عدد اللاعبين</label>
+<select id="challengePlayers">
+<option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+</select>
+<button class="green wide" onclick="startLocalChallenge()">👥 العب على نفس الجهاز</button>
+<button class="blue" onclick="createOtherRoom('challenge')">إنشاء غرفة</button>
+<input id="challengeCode" placeholder="رمز الغرفة">
+<button class="green" onclick="joinOtherRoom('challenge')">دخول الغرفة</button>
+<button class="red" onclick="randomMatch('challenge')">🎲 لاعبون عشوائيون</button>
+<p class="msg" id="challengeMsg"></p>
+</div>
+<div class="card">
+<p id="challengeStatus">ابدأ التحدي</p>
+<div class="big" id="challengeQuestion">؟</div>
+<input id="challengeAnswer" type="number" placeholder="اكتب الإجابة">
+<button class="green wide" onclick="answerChallenge()">إرسال الإجابة</button>
+<div id="challengeScores"></div>
+<button class="red" onclick="resetChallenge()">تحدي جديد</button>
+<button onclick="goHome()">🏠 الرئيسية</button>
+</div>
+<div class="card"><h3>💬 الشات</h3><div class="chatBox" id="challengeChat"></div>
+<input id="challengeChatInput" placeholder="اكتب رسالة">
+<button class="blue wide" onclick="sendChat('challenge')">إرسال</button></div>
+</section>
+<section id="quizScreen" class="hidden">
+<h2>🧠 تحدي المعلومات</h2>
+<div class="card">
+<label>المجال</label>
+<select id="quizCategory">
+<option value="">🎲 عشوائي من كل المجالات</option>
+<option value="general">معلومات عامة</option>
+<option value="science">علوم وطبيعة</option>
+<option value="sport">رياضة</option>
+<option value="geo">جغرافيا</option>
+<option value="history">تاريخ</option>
+<option value="movies">أفلام ومسلسلات</option>
+<option value="animals">حيوانات</option>
+<option value="tech">كمبيوتر وتقنية</option>
+</select>
+<label>نقاط الفوز</label>
+<select id="quizTarget">
+<option>5</option><option>10</option><option selected>15</option>
+<option>20</option><option>25</option><option>30</option>
+</select>
+<label>عدد اللاعبين أونلاين</label>
+<select id="quizPlayers">
+<option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+</select>
+<label>مستوى الوحش</label>
+<select id="monsterLevel">
+<option value="0.45">وحش صغير، بيجاوب صح 45%</option>
+<option value="0.65">وحش متوسط، 65%</option>
+<option value="0.80">وحش قوي، 80%</option>
+<option value="0.92">وحش مرعب، 92%</option>
+<option value="0.99">وحش أسطوري، 99%</option>
+<option value="0.999" selected>الوحش الأعظم، يغلط مرة كل 1000 سؤال</option>
+</select>
+<button class="red wide" onclick="startMonsterQuiz()">👹 تحدي الوحش</button>
+<button class="green wide" onclick="startSoloQuiz()">العب فردي</button>
+</div>
+<div class="card">
+<button class="blue" onclick="createQuizRoom()">إنشاء غرفة</button>
+<input id="quizCode" placeholder="رمز الغرفة">
+<button class="green" onclick="joinQuizRoom()">دخول الغرفة</button>
+<button class="red" onclick="randomMatch('quiz')">🎲 لاعبون عشوائيون</button>
+<p class="msg" id="quizMsg"></p>
+<button class="green wide" onclick="startOnlineQuiz()">بدء التحدي أونلاين</button>
+</div>
+<div class="card">
+<p id="quizStatus">اختر المجال وابدأ.</p>
+<div class="big" id="quizQuestion">؟</div>
+<div id="quizOptions"></div>
+<div id="quizScores"></div>
+<button class="blue" onclick="nextQuizQuestion()">السؤال التالي</button>
+<button onclick="goHome()">🏠 الرئيسية</button>
+</div>
+<div class="card"><h3>💬 الشات</h3><div class="chatBox" id="quizChat"></div>
+<input id="quizChatInput" placeholder="اكتب رسالة">
+<button class="blue wide" onclick="sendChat('quiz')">إرسال</button></div>
+</section>
+
+<section id="snakeScreen" class="hidden">
+<h2>🐍 السلم والثعبان</h2>
+<div class="card">
+<label>عدد اللاعبين</label>
+<select id="snakePlayersCount">
+<option>2</option><option>3</option><option>4</option><option>5</option>
+</select>
+<button class="green wide" onclick="startSnakeLocal()">👥 العب على نفس الجهاز</button>
+<button class="green wide" onclick="startSnakeComputer()">🤖 فردي ضد الكمبيوتر</button>
+<button class="blue" onclick="createSnakeRoom()">إنشاء غرفة</button>
+<input id="snakeCode" placeholder="رمز الغرفة">
+<button class="green" onclick="joinSnakeRoom()">دخول الغرفة</button>
+<button class="red" onclick="randomMatch('snake')">🎲 لاعبون عشوائيون</button>
+<p class="msg" id="snakeMsg"></p>
+</div>
+<div class="card">
+<p id="snakeStatus">اختر طريقة اللعب.</p>
+<div class="big" id="snakeDice">🎲</div>
+<div id="snakePlayers"></div>
+<button class="green" id="snakeRollBtn" onclick="rollSnake()">ارمِ النرد</button>
+<button class="red" onclick="resetSnake()">مباراة جديدة</button>
+<button onclick="goHome()">🏠 الرئيسية</button>
+</div>
+<div id="snakeBoard"></div>
+<div class="card"><h3>💬 الشات</h3><div class="chatBox" id="snakeChat"></div>
+<input id="snakeChatInput" placeholder="اكتب رسالة">
+<button class="blue wide" onclick="sendChat('snake')">إرسال</button></div>
+</section>
+
+<section id="forumScreen" class="hidden">
+<h2>📰 منتدى Chess Arena</h2>
+<button onclick="goHome()">🏠 الرئيسية</button>
+<div class="card">
+<h3>✍️ إضافة منشور</h3>
+<textarea id="postText" placeholder="اكتب منشورك..."></textarea>
+<label>صورة من جهازك، اختياري</label>
+<input id="postFile" type="file" accept="image/*">
+<label>رابط فيديو YouTube أو MP4، اختياري</label>
+<input id="postVideoUrl" placeholder="الصق رابط الفيديو هنا">
+<button class="green wide" onclick="createPost()">نشر</button>
+<p class="msg" id="postMsg"></p>
+</div>
+<h3>📌 المنشورات</h3>
+<div id="forumPosts"><div class="card">جاري تحميل المنشورات...</div></div>
+</section>
+
+<section id="profileScreen" class="hidden">
+<h2>👤 بروفايلي</h2>
+<button onclick="goHome()">🏠 الرئيسية</button>
+<div class="card">
+<div class="avatar" id="profileAvatar" style="margin:0 auto;width:74px;height:74px;font-size:40px">♟️</div>
+<h2 id="profileName"></h2>
+<div id="profileBadges"></div>
+<div class="stats">
+<div class="stat">⭐ التقييم<br><b id="profileRating">1200</b></div>
+<div class="stat">🪙 العملات<br><b id="profileCoins">0</b></div>
+<div class="stat">🎚️ المستوى<br><b id="profileLevel">1</b></div>
+</div>
+<div>تقدم المستوى</div>
+<div class="progress"><div id="levelProgress" style="width:0%"></div></div>
+<label>اختر صورتك</label>
+<div id="avatarChoices"></div>
+<label>نبذة عنك</label>
+<input id="profileBio" placeholder="اكتب حاجة عن نفسك">
+<button class="green wide" onclick="saveProfile()">حفظ البروفايل</button>
+<button class="blue wide" onclick="claimDaily()">🎁 المكافأة اليومية</button>
+<p class="msg" id="profileMsg"></p>
+</div>
+<div class="card">
+<h3>🎯 مهام اليوم</h3>
+<div id="dailyTasks"></div>
+</div>
+<div class="card">
+<h3>🔔 الإشعارات <span class="notifDot hidden" id="notifCount">0</span></h3>
+<div id="notificationsList">مفيش إشعارات</div>
+<button class="gray wide" onclick="clearNotifications()">مسح الإشعارات</button>
+</div>
+<div class="card">
+<h3>👥 الأصدقاء</h3>
+<input id="friendName" placeholder="اسم المستخدم بالإنجليزية">
+<button class="green wide" onclick="addFriend()">إضافة صديق</button>
+<p class="msg" id="friendMsg"></p>
+<div id="friendsList"></div>
+</div>
+<div class="card">
+<button class="red wide" onclick="logout()">🚪 تسجيل الخروج</button>
+</div>
+</section>
+
+<nav id="bottomNav">
+<button onclick="goHome()"><span>🏠</span>الرئيسية</button>
+<button onclick="scrollToId('chessSettings');showScreen('homeScreen')"><span>♟️</span>شطرنج</button>
+<button onclick="openForum()"><span>📰</span>المنتدى</button>
+<button onclick="openProfile()"><span>👤</span>بروفايلي</button>
+<button onclick="logout()"><span>🚪</span>خروج</button>
+</nav>
+<script>
+const $=function(id){return document.getElementById(id);};
+const firebaseConfig={
+ apiKey:"AIzaSyDcx0GAgeuVBXc0reg8o4Od9Gqu8oKcvyk",
+ authDomain:"chass-sc.firebaseapp.com",
+ projectId:"chass-sc",
+ storageBucket:"chass-sc.firebasestorage.app",
+ messagingSenderId:"544717623683",
+ appId:"1:544717623683:web:8dc176f897ff74034d66b6",
+ measurementId:"G-WSJCX53Z59"
+};
+if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+const db=firebase.firestore();
+
+let currentUser="",currentUid="";
+let myRating=1200,myCoins=0,myWins=0,myDraws=0,myLosses=0;
+let myAvatar="♟️",myBio="",myFriends=[],myLevel=1,myXp=0;
+let presenceTimer=null;
+let unsubGame=null,unsubOther=null,unsubQuiz=null,unsubSnake=null,unsubForum=null;
+let unsubChat=null,unsubNotifs=null;
+let toastTimer=null;
+
+function toast(text){
+ const t=$("toast");
+ t.textContent=text;
+ t.style.display="block";
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(function(){t.style.display="none";},2800);
+}
+function esc(s){
+ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+ });
+}
+function scrollToId(id){
+ const el=$(id);
+ if(el)el.scrollIntoView({behavior:"smooth"});
+}
+const SCREENS=["authScreen","homeScreen","chessScreen","connectScreen","diceScreen",
+ "challengeScreen","quizScreen","snakeScreen","forumScreen","profileScreen"];
+function showScreen(id){
+ SCREENS.forEach(function(s){$(s).classList.toggle("hidden",s!==id);});
+ $("bottomNav").style.display=(id==="authScreen")?"none":"flex";
+ window.scrollTo(0,0);
+}
+function goHome(){
+ stopAllListeners();
+ showScreen("homeScreen");
+ refreshMyStats();
+}
+function stopAllListeners(){
+ [unsubGame,unsubOther,unsubQuiz,unsubSnake,unsubChat].forEach(function(u){
+  if(u)u();
+ });
+ unsubGame=unsubOther=unsubQuiz=unsubSnake=unsubChat=null;
+}
+function toggleTheme(){
+ document.body.classList.toggle("light");
+ const light=document.body.classList.contains("light");
+ $("themeBtn").textContent=light?"🌙":"☀️";
+ localStorage.chessArenaTheme=light?"light":"dark";
+}
+if(localStorage.chessArenaTheme==="light"){
+ document.body.classList.add("light");
+ $("themeBtn").textContent="🌙";
+}
+let audioCtx=null;
+function beep(freq,dur){
+ try{
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.frequency.value=freq||440;
+  g.gain.value=0.08;
+  o.connect(g);g.connect(audioCtx.destination);
+  o.start();o.stop(audioCtx.currentTime+(dur||0.09));
+ }catch(e){}
+}
+function soundMove(){beep(520,0.07);}
+function soundCapture(){beep(240,0.13);}
+function soundCheck(){beep(880,0.16);}
+function soundWin(){[523,659,784,1046].forEach(function(f,i){
+ setTimeout(function(){beep(f,0.16);},i*130);});}
+function soundLose(){[392,330,262].forEach(function(f,i){
+ setTimeout(function(){beep(f,0.18);},i*150);});}
+
+// ===== الحسابات =====
+function userToEmail(name){
+ return name.trim().toLowerCase()+"@chessarena.app";
+}
+function validUsername(name){
+ return /^[a-zA-Z0-9_]{3,20}$/.test(name.trim());
+}
+function authError(e){
+ const m=String(e&&e.message||e);
+ if(m.includes("auth/email-already-in-use"))return "اسم المستخدم ده متاخد، اختر غيره";
+ if(m.includes("auth/user-not-found"))return "مفيش حساب بالاسم ده";
+ if(m.includes("auth/wrong-password")||m.includes("auth/invalid-credential"))
+  return "كلمة المرور غلط";
+ if(m.includes("auth/weak-password"))return "كلمة المرور قصيرة، 6 أحرف على الأقل";
+ if(m.includes("auth/network"))return "مفيش نت، جرب تاني";
+ if(m.includes("auth/too-many-requests"))return "محاولات كتير، استنى شوية";
+ return m;
+}
+async function register(){
+ const name=$("regUser").value.trim();
+ const pass=$("regPass").value;
+ const pass2=$("regPass2").value;
+ if(!validUsername(name)){
+  $("regMsg").textContent="الاسم بالإنجليزية أو أرقام، من 3 لـ20 حرف";
+  return;
+ }
+ if(pass.length<6){
+  $("regMsg").textContent="كلمة المرور 6 أحرف على الأقل";
+  return;
+ }
+ if(pass!==pass2){
+  $("regMsg").textContent="كلمتين المرور مش زي بعض";
+  return;
+ }
+ $("regMsg").textContent="جاري إنشاء الحساب...";
+ try{
+  const cred=await auth.createUserWithEmailAndPassword(userToEmail(name),pass);
+  await db.collection("users").doc(cred.user.uid).set({
+   username:name.toLowerCase(),
+   displayName:name,
+   rating:1200,coins:100,wins:0,draws:0,losses:0,
+   avatar:"♟️",bio:"",friends:[],level:1,xp:0,
+   lastDaily:"",tasks:{},taskDate:"",
+   online:true,lastSeen:Date.now(),
+   createdAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+  $("regMsg").textContent="اتعمل الحساب، جاري الدخول...";
+ }catch(e){
+  $("regMsg").textContent=authError(e);
+ }
+}
+async function login(){
+ const name=$("loginUser").value.trim();
+ const pass=$("loginPass").value;
+ if(!name||!pass){
+  $("loginMsg").textContent="اكتب الاسم وكلمة المرور";
+  return;
+ }
+ $("loginMsg").textContent="جاري الدخول...";
+ try{
+  await auth.signInWithEmailAndPassword(userToEmail(name),pass);
+ }catch(e){
+  $("loginMsg").textContent=authError(e);
+ }
+}
+async function logout(){
+ stopAllListeners();
+ if(unsubForum)unsubForum();
+ if(unsubNotifs)unsubNotifs();
+ unsubForum=unsubNotifs=null;
+ clearInterval(presenceTimer);
+ if(currentUid){
+  try{
+   await db.collection("users").doc(currentUid).update({
+    online:false,lastSeen:Date.now()
+   });
+  }catch(e){}
+ }
+ await auth.signOut();
+ currentUser="";currentUid="";
+ showScreen("authScreen");
+}
+auth.onAuthStateChanged(async function(user){
+ if(!user){
+  showScreen("authScreen");
+  watchCounts();
+  return;
+ }
+ currentUid=user.uid;
+ const ref=db.collection("users").doc(user.uid);
+ let snap=await ref.get();
+ if(!snap.exists){
+  const name=(user.email||"player").split("@")[0];
+  await ref.set({
+   username:name,displayName:name,rating:1200,coins:100,
+   wins:0,draws:0,losses:0,avatar:"♟️",bio:"",friends:[],
+   level:1,xp:0,lastDaily:"",tasks:{},taskDate:"",
+   online:true,lastSeen:Date.now()
+  });
+  snap=await ref.get();
+ }
+ const d=snap.data();
+ currentUser=d.displayName||d.username;
+ myRating=d.rating||1200;
+ myCoins=d.coins||0;
+ myWins=d.wins||0;myDraws=d.draws||0;myLosses=d.losses||0;
+ myAvatar=d.avatar||"♟️";
+ myBio=d.bio||"";
+ myFriends=d.friends||[];
+ myLevel=d.level||1;myXp=d.xp||0;
+ $("currentUserName").textContent=currentUser;
+ refreshMyStats();
+ showScreen("homeScreen");
+ startPresence();
+ watchCounts();
+ watchNotifications();
+ fillBotSelect();
+ toast("أهلًا بيك يا "+currentUser+" ♟️");
+});
+function refreshMyStats(){
+ $("myRating").textContent=myRating;
+ $("myCoins").textContent=myCoins;
+ $("winsCount").textContent=myWins;
+ $("drawsCount").textContent=myDraws;
+ $("lossesCount").textContent=myLosses;
+}
+async function saveMyFields(fields){
+ if(!currentUid)return;
+ try{await db.collection("users").doc(currentUid).update(fields);}
+ catch(e){console.log(e);}
+}
+function startPresence(){
+ const beat=function(){
+  saveMyFields({online:true,lastSeen:Date.now()});
+ };
+ beat();
+ clearInterval(presenceTimer);
+ presenceTimer=setInterval(beat,30000);
+}
+let countsWatched=false;
+function watchCounts(){
+ if(countsWatched)return;
+ countsWatched=true;
+ db.collection("users").onSnapshot(function(snap){
+  let online=0;
+  const now=Date.now();
+  snap.forEach(function(doc){
+   const d=doc.data();
+   if(d.online&&now-(d.lastSeen||0)<90000)online++;
+  });
+  $("usersCount").textContent=snap.size;
+  $("onlineCount").textContent=online;
+  $("onlineCount2").textContent=online;
+ },function(e){console.log(e);});
+}
+window.addEventListener("beforeunload",function(){
+ if(currentUid){
+  db.collection("users").doc(currentUid).update({
+   online:false,lastSeen:Date.now()
+  });
+ }
+});
+
+// ===== العملات والخبرة والمهام =====
+async function addCoins(amount,reason){
+ myCoins=Math.max(0,myCoins+amount);
+ refreshMyStats();
+ await saveMyFields({coins:myCoins});
+ if(reason)toast((amount>0?"+":"")+amount+" 🪙 "+reason);
+}
+async function addXp(amount){
+ myXp+=amount;
+ while(myXp>=myLevel*100){
+  myXp-=myLevel*100;
+  myLevel++;
+  toast("🎚️ وصلت مستوى "+myLevel);
+  soundWin();
+ }
+ await saveMyFields({xp:myXp,level:myLevel});
+}
+function todayKey(){
+ const d=new Date();
+ return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+}
+const DAILY_TASKS=[
+ {id:"playChess",text:"العب مباراة شطرنج",target:1,reward:30},
+ {id:"winGame",text:"اكسب أي لعبة",target:1,reward:50},
+ {id:"postForum",text:"انشر في المنتدى",target:1,reward:25},
+ {id:"playSide",text:"العب لعبة جانبية",target:2,reward:40}
+];
+async function bumpTask(taskId){
+ if(!currentUid)return;
+ const ref=db.collection("users").doc(currentUid);
+ const snap=await ref.get();
+ if(!snap.exists)return;
+ const d=snap.data();
+ let tasks=d.tasks||{};
+ if(d.taskDate!==todayKey())tasks={};
+ const task=DAILY_TASKS.find(function(t){return t.id===taskId;});
+ if(!task)return;
+ const before=tasks[taskId]||0;
+ tasks[taskId]=Math.min(task.target,before+1);
+ await ref.update({tasks:tasks,taskDate:todayKey()});
+ if(before<task.target&&tasks[taskId]>=task.target){
+  await addCoins(task.reward,"خلصت مهمة: "+task.text);
+  await addXp(20);
+ }
+}
+// ===== البروفايل =====
+const AVATARS=["♟️","👑","🦁","🐺","🦅","🐉","🤖","👽","🔥","⚡","🎩","🕶️"];
+let chosenAvatar="";
+function openProfile(){
+ showScreen("profileScreen");
+ renderProfile();
+}
+function levelTitle(){
+ if(myRating>=2400)return "🏆 أستاذ كبير";
+ if(myRating>=2000)return "🥇 خبير";
+ if(myRating>=1700)return "🥈 متقدم";
+ if(myRating>=1400)return "🥉 متوسط";
+ return "🌱 مبتدئ";
+}
+async function renderProfile(){
+ chosenAvatar=myAvatar;
+ $("profileAvatar").textContent=myAvatar;
+ $("profileName").textContent=currentUser;
+ $("profileRating").textContent=myRating;
+ $("profileCoins").textContent=myCoins;
+ $("profileLevel").textContent=myLevel;
+ $("profileBio").value=myBio;
+ const need=myLevel*100;
+ $("levelProgress").style.width=Math.min(100,myXp/need*100)+"%";
+ let badges='<span class="badge">'+levelTitle()+"</span>";
+ if(myWins>=10)badges+='<span class="badge">⚔️ 10 انتصارات</span>';
+ if(myWins>=50)badges+='<span class="badge">💀 50 انتصار</span>';
+ if(myFriends.length>=5)badges+='<span class="badge">👥 اجتماعي</span>';
+ if(myCoins>=1000)badges+='<span class="badge">💰 غني</span>';
+ $("profileBadges").innerHTML=badges;
+ $("avatarChoices").innerHTML=AVATARS.map(function(a){
+  return '<button class="'+(a===chosenAvatar?"green":"gray")+
+   '" style="font-size:24px" onclick="pickAvatar(\''+a+'\')">'+a+"</button>";
+ }).join("");
+ renderDailyTasks();
+ renderFriends();
+}
+function pickAvatar(a){
+ chosenAvatar=a;
+ $("profileAvatar").textContent=a;
+ renderProfileAvatarButtons();
+}
+function renderProfileAvatarButtons(){
+ $("avatarChoices").innerHTML=AVATARS.map(function(a){
+  return '<button class="'+(a===chosenAvatar?"green":"gray")+
+   '" style="font-size:24px" onclick="pickAvatar(\''+a+'\')">'+a+"</button>";
+ }).join("");
+}
+async function saveProfile(){
+ myAvatar=chosenAvatar||myAvatar;
+ myBio=$("profileBio").value.trim().slice(0,120);
+ await saveMyFields({avatar:myAvatar,bio:myBio});
+ $("profileMsg").textContent="اتحفظ البروفايل ✅";
+ toast("اتحفظ البروفايل");
+}
+async function claimDaily(){
+ const ref=db.collection("users").doc(currentUid);
+ const snap=await ref.get();
+ const d=snap.exists?snap.data():{};
+ if(d.lastDaily===todayKey()){
+  $("profileMsg").textContent="خدت مكافأة النهاردة خلاص، تعالى بكرة";
+  return;
+ }
+ const reward=50+Math.floor(Math.random()*51);
+ await ref.update({lastDaily:todayKey()});
+ await addCoins(reward,"المكافأة اليومية 🎁");
+ await addXp(10);
+ $("profileMsg").textContent="خدت "+reward+" عملة 🎁";
+ renderProfile();
+}
+async function renderDailyTasks(){
+ const snap=await db.collection("users").doc(currentUid).get();
+ const d=snap.exists?snap.data():{};
+ const tasks=(d.taskDate===todayKey())?(d.tasks||{}):{};
+ $("dailyTasks").innerHTML=DAILY_TASKS.map(function(t){
+  const done=Math.min(tasks[t.id]||0,t.target);
+  const finished=done>=t.target;
+  return '<div class="row"><span>'+(finished?"✅ ":"⬜ ")+esc(t.text)+
+   ' <small>'+done+"/"+t.target+'</small></span><b>+'+t.reward+" 🪙</b></div>";
+ }).join("");
+}
+
+// ===== الأصدقاء =====
+async function findUserByName(name){
+ const snap=await db.collection("users")
+  .where("username","==",name.trim().toLowerCase()).limit(1).get();
+ if(snap.empty)return null;
+ const doc=snap.docs[0];
+ return {uid:doc.id,data:doc.data()};
+}
+async function addFriend(){
+ const name=$("friendName").value.trim();
+ if(!name){$("friendMsg").textContent="اكتب اسم المستخدم";return;}
+ if(name.toLowerCase()===currentUser.toLowerCase()){
+  $("friendMsg").textContent="مينفعش تضيف نفسك 😄";
+  return;
+ }
+ $("friendMsg").textContent="بدور عليه...";
+ const found=await findUserByName(name);
+ if(!found){
+  $("friendMsg").textContent="مفيش مستخدم بالاسم ده";
+  return;
+ }
+ if(myFriends.includes(found.uid)){
+  $("friendMsg").textContent="هو صديقك أصلًا";
+  return;
+ }
+ myFriends.push(found.uid);
+ await saveMyFields({friends:myFriends});
+ await notifyUser(found.uid,"👥 "+currentUser+" ضافك صديق");
+ $("friendName").value="";
+ $("friendMsg").textContent="اتضاف "+found.data.displayName+" ✅";
+ renderFriends();
+}
+async function renderFriends(){
+ const box=$("friendsList");
+ if(!myFriends.length){
+  box.innerHTML="<p>لسه معندكش أصدقاء، ضيف حد من فوق.</p>";
+  return;
+ }
+ box.innerHTML="جاري التحميل...";
+ let html="";
+ for(const uid of myFriends){
+  const snap=await db.collection("users").doc(uid).get();
+  if(!snap.exists)continue;
+  const d=snap.data();
+  const online=d.online&&Date.now()-(d.lastSeen||0)<90000;
+  html+='<div class="row"><span>'+esc(d.avatar||"♟️")+" <b>"+
+   esc(d.displayName||d.username)+"</b> "+(online?"🟢":"⚪")+
+   "<br><small>⭐ "+(d.rating||1200)+
+   (d.bio?" | "+esc(d.bio):"")+'</small></span><span>'+
+   '<button class="green" onclick="challengeFriend(\''+uid+'\',\''+
+   esc(d.displayName||d.username)+'\')">⚔️ تحدي</button>'+
+   '<button class="red" onclick="removeFriend(\''+uid+'\')">حذف</button>'+
+   "</span></div>";
+ }
+ box.innerHTML=html||"<p>لسه معندكش أصدقاء.</p>";
+}
+async function removeFriend(uid){
+ myFriends=myFriends.filter(function(f){return f!==uid;});
+ await saveMyFields({friends:myFriends});
+ renderFriends();
+ toast("اتحذف من الأصدقاء");
+}
+async function challengeFriend(uid,name){
+ const code=makeRoomCode();
+ await db.collection("chessRooms").doc(code).set({
+  hostUid:currentUid,hostName:currentUser,
+  guestUid:"",guestName:"",
+  fen:"start",turn:"w",status:"waiting",
+  hostColor:"w",timeLeftW:600,timeLeftB:600,timeLimit:600,
+  winner:"",drawOfferBy:"",moves:[],
+  createdAt:Date.now()
+ });
+ await notifyUser(uid,"⚔️ "+currentUser+" تحداك في الشطرنج، رمز الغرفة: "+code);
+ toast("اتبعت التحدي لـ"+name+"، رمز الغرفة "+code);
+ enterChessRoom(code,"w",name);
+}
+
+// ===== الإشعارات =====
+async function notifyUser(uid,text){
+ if(!uid||uid===currentUid)return;
+ try{
+  await db.collection("users").doc(uid).collection("notifications").add({
+   text:text,read:false,createdAt:Date.now()
+  });
+ }catch(e){console.log(e);}
+}
+function watchNotifications(){
+ if(unsubNotifs)unsubNotifs();
+ unsubNotifs=db.collection("users").doc(currentUid)
+  .collection("notifications").orderBy("createdAt","desc").limit(30)
+  .onSnapshot(function(snap){
+   let unread=0,html="";
+   snap.forEach(function(doc){
+    const n=doc.data();
+    if(!n.read)unread++;
+    html+='<div class="row"><span>'+esc(n.text)+"</span><small>"+
+     new Date(n.createdAt).toLocaleTimeString("ar-EG",
+      {hour:"2-digit",minute:"2-digit"})+"</small></div>";
+   });
+   $("notificationsList").innerHTML=html||"مفيش إشعارات";
+   const dot=$("notifCount");
+   dot.textContent=unread;
+   dot.classList.toggle("hidden",unread===0);
+   if(unread>0&&!$("profileScreen").classList.contains("hidden")){
+    snap.forEach(function(doc){
+     if(!doc.data().read)doc.ref.update({read:true});
+    });
+   }
+  },function(e){console.log(e);});
+}
+async function clearNotifications(){
+ const snap=await db.collection("users").doc(currentUid)
+  .collection("notifications").get();
+ const batch=db.batch();
+ snap.forEach(function(doc){batch.delete(doc.ref);});
+ await batch.commit();
+ toast("اتمسحت الإشعارات");
+}
+function makeRoomCode(){
+ const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ let code="";
+ for(let i=0;i<6;i++)code+=chars[Math.floor(Math.random()*chars.length)];
+ return code;
+}
+
+// ===== الشطرنج: الحالة =====
+let game=null;
+let chessMode="bot";
+let myColor="w";
+let boardFlipped=false;
+let selectedSquare=null;
+let legalHints=[];
+let lastMove=null;
+let currentBot=null;
+let chessRoomCode="",chessRoomData=null;
+let timeLeft={w:600,b:600},timeLimit=600,timerInterval=null;
+let gameOver=false,ratedThisGame=false;
+let puzzleMode=false,puzzleSolution=[],puzzleStep=0;
+let tournament=null;
+
+const BOTS=[
+ {name:"نونو الصغير",rating:400,depth:1,blunder:0.55,emoji:"🐣"},
+ {name:"سالم المبتدئ",rating:700,depth:1,blunder:0.35,emoji:"🌱"},
+ {name:"كريم الهاوي",rating:1000,depth:2,blunder:0.22,emoji:"🎒"},
+ {name:"ليلى الذكية",rating:1300,depth:2,blunder:0.12,emoji:"🦊"},
+ {name:"عمر المحترف",rating:1600,depth:3,blunder:0.06,emoji:"⚔️"},
+ {name:"الذئب",rating:1900,depth:3,blunder:0.02,emoji:"🐺"},
+ {name:"التنين",rating:2200,depth:4,blunder:0,emoji:"🐉"},
+ {name:"الوحش الأعظم",rating:2600,depth:4,blunder:0,emoji:"👹"}
+];
+function fillBotSelect(){
+ $("botSel").innerHTML=BOTS.map(function(b,i){
+  return '<option value="'+i+'">'+b.emoji+" "+b.name+" - "+b.rating+"</option>";
+ }).join("");
+ $("botSel").value="3";
+}
+const PIECES={
+ k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟",
+ K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙"
+};
+function toggleMode(){
+ const mode=$("mode").value;
+ $("onlineSetup").classList.toggle("hidden",
+  !(mode==="online"||mode==="random"));
+ $("tournamentSetup").classList.toggle("hidden",mode!=="tournament");
+ $("rankingBox").classList.toggle("hidden",mode!=="ranking");
+ if(mode==="ranking")loadRanking();
+}
+function startChess(){
+ const mode=$("mode").value;
+ if(mode==="online"||mode==="random"){
+  $("roomMsg").textContent="اعمل غرفة أو ادخل رمز أو دوس خصم عشوائي";
+  return;
+ }
+ if(mode==="local"){startLocalChess();return;}
+ if(mode==="puzzle"){startPuzzle();return;}
+ if(mode==="endgame"){startEndgame();return;}
+ if(mode==="tournament"){
+  scrollToId("tournamentSetup");
+  toast("اكتب أسماء الستة ودوس بدء البطولة");
+  return;
+ }
+ if(mode==="ranking"){loadRanking();return;}
+ chessMode="bot";
+ puzzleMode=false;
+ currentBot=BOTS[Number($("botSel").value)||0];
+ let color=$("colorSel").value;
+ if(color==="random")color=Math.random()<0.5?"w":"b";
+ myColor=color;
+ boardFlipped=(myColor==="b");
+ timeLimit=Number($("timeSel").value);
+ $("opponentTitle").textContent="ضد "+currentBot.emoji+" "+currentBot.name+
+  " ("+currentBot.rating+")";
+ $("tournamentInfo").textContent="";
+ beginChessGame();
+ bumpTask("playChess");
+}
+function startLocalChess(){
+ chessMode="local";
+ puzzleMode=false;
+ currentBot=null;
+ myColor="w";
+ boardFlipped=false;
+ timeLimit=Number($("timeSel").value);
+ $("opponentTitle").textContent="👥 لاعبان على نفس الجهاز";
+ $("tournamentInfo").textContent="";
+ beginChessGame();
+ bumpTask("playChess");
+}
+function beginChessGame(fen){
+ game=new Chess(fen||undefined);
+ selectedSquare=null;legalHints=[];lastMove=null;
+ gameOver=false;ratedThisGame=false;
+ timeLeft={w:timeLimit||600,b:timeLimit||600};
+ $("drawBox").classList.add("hidden");
+ $("chessChat").innerHTML="";
+ showScreen("chessScreen");
+ renderBoard();
+ updateChessStatus();
+ startClock();
+ if(chessMode==="bot"&&game.turn()!==myColor){
+  setTimeout(botMove,600);
+ }
+}
+function newChessGame(){
+ if(chessMode==="online"&&chessRoomCode){
+  toast("في الأونلاين اعمل غرفة جديدة من الرئيسية");
+  return;
+ }
+ if(puzzleMode){startPuzzle();return;}
+ if(chessMode==="local"){startLocalChess();return;}
+ startChess();
+}
+function flipBoard(){
+ boardFlipped=!boardFlipped;
+ renderBoard();
+}
+function squareName(r,c){
+ return "abcdefgh"[c]+(8-r);
+}
+function renderBoard(){
+ if(!game)return;
+ const board=game.board();
+ let html="";
+ const ranks=boardFlipped?[7,6,5,4,3,2,1,0]:[0,1,2,3,4,5,6,7];
+ const files=boardFlipped?[7,6,5,4,3,2,1,0]:[0,1,2,3,4,5,6,7];
+ let kingSquare="";
+ if(game.in_check()){
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+   const p=board[r][c];
+   if(p&&p.type==="k"&&p.color===game.turn())kingSquare=squareName(r,c);
+  }
+ }
+ ranks.forEach(function(r){
+  files.forEach(function(c){
+   const sq=squareName(r,c);
+   const piece=board[r][c];
+   let cls="sq "+(((r+c)%2===0)?"lightSq":"darkSq");
+   if(selectedSquare===sq)cls+=" sel";
+   if(lastMove&&(lastMove.from===sq||lastMove.to===sq))cls+=" last";
+   if(kingSquare===sq)cls+=" checkSq";
+   const hint=legalHints.find(function(h){return h.to===sq;});
+   if(hint)cls+=" hint"+(hint.captured?" cap":"");
+   let symbol="";
+   if(piece){
+    const key=piece.color==="w"?piece.type.toUpperCase():piece.type;
+    symbol='<span class="piece" style="color:'+
+     (piece.color==="w"?"#ffffff":"#111111")+'">'+PIECES[key]+"</span>";
+   }
+   let coords="";
+   if(c===(boardFlipped?7:0))
+    coords+='<span class="coord coordR">'+(8-r)+"</span>";
+   if(r===(boardFlipped?0:7))
+    coords+='<span class="coord coordF">'+"abcdefgh"[c]+"</span>";
+   html+='<div class="'+cls+'" onclick="tapSquare(\''+sq+'\')">'+
+    coords+symbol+"</div>";
+  });
+ });
+ $("board").innerHTML=html;
+ renderCaptured();
+ renderMoves();
+ updateEval();
+}
+const PIECE_VALUES={p:100,n:320,b:330,r:500,q:900,k:0};
+function renderCaptured(){
+ if(!game)return;
+ const start={p:8,n:2,b:2,r:2,q:1};
+ const count={w:{p:0,n:0,b:0,r:0,q:0},b:{p:0,n:0,b:0,r:0,q:0}};
+ game.board().flat().forEach(function(p){
+  if(p&&count[p.color][p.type]!==undefined)count[p.color][p.type]++;
+ });
+ function missing(color){
+  let out="";
+  ["q","r","b","n","p"].forEach(function(t){
+   const lost=Math.max(0,start[t]-count[color][t]);
+   const key=color==="w"?t.toUpperCase():t;
+   for(let i=0;i<lost;i++)out+=PIECES[key];
+  });
+  return out;
+ }
+ const topColor=boardFlipped?"w":"b";
+ const bottomColor=boardFlipped?"b":"w";
+ $("capturedTop").textContent=missing(topColor);
+ $("capturedBottom").textContent=missing(bottomColor);
+}
+function renderMoves(){
+ if(!game)return;
+ const hist=game.history();
+ if(!hist.length){$("movesList").textContent="لسه مفيش نقلات";return;}
+ let html="";
+ for(let i=0;i<hist.length;i+=2){
+  html+=(i/2+1)+". "+esc(hist[i])+" "+esc(hist[i+1]||"")+"<br>";
+ }
+ $("movesList").innerHTML=html;
+ $("movesList").scrollTop=$("movesList").scrollHeight;
+}
+function evaluateBoard(g){
+ let score=0;
+ const pst={
+  p:[0,0,0,0,0,0,0,0,5,10,10,-20,-20,10,10,5,5,-5,-10,0,0,-10,-5,5,0,0,0,20,20,0,0,0,5,5,10,25,25,10,5,5,10,10,20,30,30,20,10,10,50,50,50,50,50,50,50,50,0,0,0,0,0,0,0,0],
+  n:[-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,5,5,0,-20,-40,-30,5,10,15,15,10,5,-30,-30,0,15,20,20,15,0,-30,-30,5,15,20,20,15,5,-30,-30,0,10,15,15,10,0,-30,-40,-20,0,0,0,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50]
+ };
+ g.board().forEach(function(row,r){
+  row.forEach(function(p,c){
+   if(!p)return;
+   let v=PIECE_VALUES[p.type];
+   if(pst[p.type]){
+    const idx=p.color==="w"?r*8+c:(7-r)*8+c;
+    v+=pst[p.type][idx];
+   }
+   score+=p.color==="w"?v:-v;
+  });
+ });
+ return score;
+}
+function updateEval(){
+ if(!game)return;
+ const cp=evaluateBoard(game);
+ const pawns=(cp/100).toFixed(1);
+ $("evalText").textContent=(cp>0?"+":"")+pawns+
+  (cp>50?" للأبيض":cp<-50?" للأسود":" متعادل");
+ const pct=50+Math.max(-45,Math.min(45,cp/12));
+ $("evalFill").style.width=pct+"%";
+}
+function formatTime(sec){
+ sec=Math.max(0,Math.ceil(sec));
+ return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
+}
+function startClock(){
+ clearInterval(timerInterval);
+ updateTimerText();
+ if(!timeLimit)return;
+ timerInterval=setInterval(function(){
+  if(gameOver||!game)return;
+  if(chessMode==="online")return;
+  timeLeft[game.turn()]--;
+  updateTimerText();
+  if(timeLeft[game.turn()]<=0){
+   const winner=game.turn()==="w"?"b":"w";
+   endChess(winner,"خلص الوقت ⏰");
+  }
+ },1000);
+}
+function updateTimerText(){
+ if(!timeLimit){
+  $("timerText").textContent="♾️ بدون وقت";
+  return;
+ }
+ $("timerText").textContent="⚪ "+formatTime(timeLeft.w)+
+  " - ⚫ "+formatTime(timeLeft.b);
+}
+// ===== تحريك القطع =====
+let pendingPromotion=null;
+function canHumanMove(){
+ if(!game||gameOver)return false;
+ if(chessMode==="local")return true;
+ if(chessMode==="bot")return game.turn()===myColor;
+ if(chessMode==="online")return game.turn()===myColor;
+ if(chessMode==="puzzle")return true;
+ return false;
+}
+function tapSquare(sq){
+ if(!canHumanMove())return;
+ if(selectedSquare){
+  const move=legalHints.find(function(h){return h.to===sq;});
+  if(move){
+   if(move.flags&&move.flags.includes("p")){
+    pendingPromotion={from:selectedSquare,to:sq};
+    $("promoModal").classList.remove("hidden");
+    return;
+   }
+   doHumanMove(selectedSquare,sq,null);
+   return;
+  }
+ }
+ const piece=game.get(sq);
+ if(piece&&piece.color===game.turn()){
+  selectedSquare=sq;
+  legalHints=game.moves({square:sq,verbose:true});
+ }else{
+  selectedSquare=null;
+  legalHints=[];
+ }
+ renderBoard();
+}
+function choosePromotion(piece){
+ $("promoModal").classList.add("hidden");
+ if(!pendingPromotion)return;
+ doHumanMove(pendingPromotion.from,pendingPromotion.to,piece);
+ pendingPromotion=null;
+}
+async function doHumanMove(from,to,promotion){
+ const move=game.move({from:from,to:to,promotion:promotion||"q"});
+ if(!move)return;
+ selectedSquare=null;legalHints=[];
+ lastMove=move;
+ if(move.captured)soundCapture();else soundMove();
+ renderBoard();
+ if(puzzleMode){
+  checkPuzzleMove(move);
+  return;
+ }
+ if(chessMode==="online"){
+  await pushOnlineMove(move);
+ }
+ if(checkGameEnd())return;
+ updateChessStatus();
+ if(game.in_check())soundCheck();
+ if(chessMode==="bot"&&game.turn()!==myColor){
+  setTimeout(botMove,550);
+ }
+}
+function updateChessStatus(){
+ if(!game)return;
+ let text="";
+ if(game.in_checkmate()){
+  text="كش مات! "+(game.turn()==="w"?"الأسود":"الأبيض")+" كسب 🏆";
+ }else if(game.in_draw()||game.in_stalemate()){
+  text="تعادل 🤝";
+ }else{
+  text="دور "+(game.turn()==="w"?"الأبيض ⚪":"الأسود ⚫");
+  if(game.in_check())text+="، كش!";
+  if(chessMode==="bot")
+   text+=game.turn()===myColor?"، دورك":"، البوت بيفكر...";
+  if(chessMode==="online")
+   text+=game.turn()===myColor?"، دورك":"، مستني خصمك...";
+ }
+ $("status").textContent=text;
+}
+function checkGameEnd(){
+ if(!game)return false;
+ if(game.in_checkmate()){
+  const winner=game.turn()==="w"?"b":"w";
+  endChess(winner,"كش مات ♟️");
+  return true;
+ }
+ if(game.in_stalemate()){
+  endChess("draw","جمود، مفيش نقلات");
+  return true;
+ }
+ if(game.in_draw()){
+  endChess("draw","تعادل حسب القوانين");
+  return true;
+ }
+ return false;
+}
+async function endChess(winner,reason){
+ if(gameOver)return;
+ gameOver=true;
+ clearInterval(timerInterval);
+ renderBoard();
+ let title="";
+ if(winner==="draw"){
+  title="تعادل 🤝";
+ }else if(chessMode==="local"){
+  title=(winner==="w"?"الأبيض":"الأسود")+" كسب 🏆";
+ }else{
+  title=winner===myColor?"كسبت! 🏆":"خسرت 😔";
+ }
+ $("status").textContent=title+"، "+reason;
+ if(chessMode==="local"||puzzleMode)return;
+ if(winner===myColor){soundWin();}else if(winner!=="draw"){soundLose();}
+ if(ratedThisGame)return;
+ ratedThisGame=true;
+ const oppRating=chessMode==="bot"&&currentBot?currentBot.rating:
+  (chessRoomData?(myColor==="w"?chessRoomData.guestRating:chessRoomData.hostRating):1200)||1200;
+ const expected=1/(1+Math.pow(10,(oppRating-myRating)/400));
+ const score=winner==="draw"?0.5:(winner===myColor?1:0);
+ const change=Math.round(32*(score-expected));
+ myRating=Math.max(100,myRating+change);
+ if(winner==="draw")myDraws++;
+ else if(winner===myColor)myWins++;
+ else myLosses++;
+ refreshMyStats();
+ await saveMyFields({
+  rating:myRating,wins:myWins,draws:myDraws,losses:myLosses
+ });
+ await addCoins(winner===myColor?40:winner==="draw"?15:5,
+  winner===myColor?"مكافأة الفوز":winner==="draw"?"مكافأة التعادل":"مكافأة المشاركة");
+ await addXp(winner===myColor?30:12);
+ if(winner===myColor)bumpTask("winGame");
+ toast("تقييمك بقى "+myRating+" ("+(change>=0?"+":"")+change+")");
+ if(tournament)recordTournamentResult(winner);
+}
+function resign(){
+ if(!game||gameOver)return;
+ if(chessMode==="local"){
+  endChess(game.turn()==="w"?"b":"w","استسلام");
+  return;
+ }
+ if(chessMode==="online"&&chessRoomCode){
+  db.collection("chessRooms").doc(chessRoomCode).update({
+   status:"finished",
+   winner:myColor==="w"?"b":"w",
+   endReason:"استسلام"
+  });
+ }
+ endChess(myColor==="w"?"b":"w","استسلمت 🏳️");
+}
+async function offerDraw(){
+ if(!game||gameOver)return;
+ if(chessMode==="local"){
+  $("drawText").textContent="اللاعب التاني موافق على التعادل؟";
+  $("drawBox").classList.remove("hidden");
+  return;
+ }
+ if(chessMode==="bot"){
+  const cp=evaluateBoard(game);
+  const botScore=myColor==="w"?-cp:cp;
+  if(botScore<150){
+   endChess("draw","البوت قبل التعادل");
+  }else{
+   toast("البوت رفض التعادل 😤");
+  }
+  return;
+ }
+ if(chessMode==="online"&&chessRoomCode){
+  await db.collection("chessRooms").doc(chessRoomCode)
+   .update({drawOfferBy:currentUid});
+  toast("اتبعت عرض التعادل");
+ }
+}
+async function answerDraw(accept){
+ $("drawBox").classList.add("hidden");
+ if(chessMode==="local"){
+  if(accept)endChess("draw","اتفقتوا على التعادل");
+  else toast("اترفض التعادل، كملوا لعب");
+  return;
+ }
+ if(chessMode==="online"&&chessRoomCode){
+  if(accept){
+   await db.collection("chessRooms").doc(chessRoomCode).update({
+    status:"finished",winner:"draw",endReason:"تعادل بالاتفاق",
+    drawOfferBy:""
+   });
+   endChess("draw","تعادل بالاتفاق");
+  }else{
+   await db.collection("chessRooms").doc(chessRoomCode)
+    .update({drawOfferBy:""});
+   toast("رفضت التعادل");
+  }
+ }
+}
+function undoMove(){
+ if(!game||gameOver)return;
+ if(chessMode==="online"){
+  toast("التراجع مش متاح أونلاين");
+  return;
+ }
+ if(chessMode==="bot"){
+  game.undo();
+  game.undo();
+ }else{
+  game.undo();
+ }
+ selectedSquare=null;legalHints=[];lastMove=null;
+ renderBoard();
+ updateChessStatus();
+ toast("رجعت نقلة ↩️");
+}
+
+// ===== عقل البوت =====
+function orderMoves(moves){
+ return moves.sort(function(a,b){
+  const av=a.captured?PIECE_VALUES[a.captured]:0;
+  const bv=b.captured?PIECE_VALUES[b.captured]:0;
+  return bv-av;
+ });
+}
+function minimax(g,depth,alpha,beta,maximizing){
+ if(depth===0||g.game_over()){
+  if(g.in_checkmate())return maximizing?-99999-depth:99999+depth;
+  if(g.in_draw()||g.in_stalemate())return 0;
+  return evaluateBoard(g);
+ }
+ const moves=orderMoves(g.moves({verbose:true}));
+ if(maximizing){
+  let best=-Infinity;
+  for(const m of moves){
+   g.move(m);
+   best=Math.max(best,minimax(g,depth-1,alpha,beta,false));
+   g.undo();
+   alpha=Math.max(alpha,best);
+   if(beta<=alpha)break;
+  }
+  return best;
+ }else{
+  let best=Infinity;
+  for(const m of moves){
+   g.move(m);
+   best=Math.min(best,minimax(g,depth-1,alpha,beta,true));
+   g.undo();
+   beta=Math.min(beta,best);
+   if(beta<=alpha)break;
+  }
+  return best;
+ }
+}
+function findBestMove(g,depth,blunder){
+ const moves=orderMoves(g.moves({verbose:true}));
+ if(!moves.length)return null;
+ if(blunder&&Math.random()<blunder){
+  return moves[Math.floor(Math.random()*moves.length)];
+ }
+ const maximizing=g.turn()==="w";
+ let bestMove=moves[0];
+ let bestScore=maximizing?-Infinity:Infinity;
+ const scored=[];
+ for(const m of moves){
+  g.move(m);
+  const score=minimax(g,depth-1,-Infinity,Infinity,!maximizing);
+  g.undo();
+  scored.push({move:m,score:score});
+  if(maximizing?score>bestScore:score<bestScore){
+   bestScore=score;
+   bestMove=m;
+  }
+ }
+ if(blunder>0&&blunder<0.2&&Math.random()<0.35){
+  scored.sort(function(a,b){
+   return maximizing?b.score-a.score:a.score-b.score;
+  });
+  const top=scored.slice(0,Math.min(3,scored.length));
+  return top[Math.floor(Math.random()*top.length)].move;
+ }
+ return bestMove;
+}
+function botMove(){
+ if(!game||gameOver||chessMode!=="bot")return;
+ if(game.turn()===myColor)return;
+ const depth=currentBot?currentBot.depth:2;
+ const blunder=currentBot?currentBot.blunder:0.1;
+ const move=findBestMove(game,depth,blunder);
+ if(!move)return;
+ const played=game.move(move);
+ lastMove=played;
+ if(played.captured)soundCapture();else soundMove();
+ renderBoard();
+ if(checkGameEnd())return;
+ updateChessStatus();
+ if(game.in_check())soundCheck();
+}
+
+// ===== الشطرنج أونلاين =====
+async function createChessRoom(){
+ const code=makeRoomCode();
+ timeLimit=Number($("timeSel").value);
+ let color=$("colorSel").value;
+ if(color==="random")color=Math.random()<0.5?"w":"b";
+ await db.collection("chessRooms").doc(code).set({
+  hostUid:currentUid,hostName:currentUser,hostRating:myRating,
+  guestUid:"",guestName:"",guestRating:1200,
+  fen:"start",turn:"w",status:"waiting",
+  hostColor:color,
+  timeLimit:timeLimit,
+  timeLeftW:timeLimit||600,timeLeftB:timeLimit||600,
+  winner:"",endReason:"",drawOfferBy:"",moves:[],
+  createdAt:Date.now(),lastMoveAt:Date.now()
+ });
+ $("roomMsg").textContent="رمز غرفتك: "+code+"، ابعته لصاحبك";
+ enterChessRoom(code,color,"مستني خصم...");
+}
+async function joinChessRoom(){
+ const code=$("roomCode").value.trim().toUpperCase();
+ if(!code){$("roomMsg").textContent="اكتب رمز الغرفة";return;}
+ const ref=db.collection("chessRooms").doc(code);
+ const snap=await ref.get();
+ if(!snap.exists){
+  $("roomMsg").textContent="مفيش غرفة بالرمز ده";
+  return;
+ }
+ const d=snap.data();
+ if(d.hostUid===currentUid){
+  enterChessRoom(code,d.hostColor,d.guestName||"مستني خصم...");
+  return;
+ }
+ if(d.guestUid&&d.guestUid!==currentUid){
+  $("roomMsg").textContent="الغرفة مليانة";
+  return;
+ }
+ await ref.update({
+  guestUid:currentUid,guestName:currentUser,guestRating:myRating,
+  status:"playing",lastMoveAt:Date.now()
+ });
+ const myCol=d.hostColor==="w"?"b":"w";
+ enterChessRoom(code,myCol,d.hostName);
+ await notifyUser(d.hostUid,"♟️ "+currentUser+" دخل غرفة الشطرنج "+code);
+}
+function enterChessRoom(code,color,opponentName){
+ chessMode="online";
+ puzzleMode=false;
+ chessRoomCode=code;
+ myColor=color;
+ boardFlipped=(myColor==="b");
+ currentBot=null;
+ $("opponentTitle").textContent="أونلاين ضد "+opponentName+" | غرفة "+code;
+ $("tournamentInfo").textContent="انت بتلعب بـ"+(myColor==="w"?"الأبيض ⚪":"الأسود ⚫");
+ game=new Chess();
+ selectedSquare=null;legalHints=[];lastMove=null;
+ gameOver=false;ratedThisGame=false;
+ showScreen("chessScreen");
+ renderBoard();
+ updateChessStatus();
+ listenChessRoom(code);
+ listenChat("chessRooms",code,"chessChat");
+ bumpTask("playChess");
+}
+function listenChessRoom(code){
+ if(unsubGame)unsubGame();
+ unsubGame=db.collection("chessRooms").doc(code)
+  .onSnapshot(function(snap){
+   if(!snap.exists)return;
+   const d=snap.data();
+   chessRoomData=d;
+   timeLimit=d.timeLimit||0;
+   timeLeft={w:d.timeLeftW,b:d.timeLeftB};
+   updateTimerText();
+   const opponent=myColor==="w"||d.hostUid!==currentUid?
+    d.hostName:d.guestName;
+   const otherName=d.hostUid===currentUid?d.guestName:d.hostName;
+   $("opponentTitle").textContent="أونلاين ضد "+
+    (otherName||"مستني خصم...")+" | غرفة "+code;
+   if(d.fen&&d.fen!=="start"&&(!game||game.fen()!==d.fen)){
+    const before=game?game.history().length:0;
+    game=new Chess(d.fen);
+    selectedSquare=null;legalHints=[];
+    if(d.moves&&d.moves.length){
+     const last=d.moves[d.moves.length-1];
+     lastMove={from:last.from,to:last.to};
+    }
+    renderBoard();
+    if(game.history().length>before)soundMove();
+   }
+   if(d.drawOfferBy&&d.drawOfferBy!==currentUid&&!gameOver){
+    $("drawText").textContent="خصمك عرض تعادل، توافق؟";
+    $("drawBox").classList.remove("hidden");
+   }else if(!d.drawOfferBy){
+    $("drawBox").classList.add("hidden");
+   }
+   if(d.status==="finished"&&d.winner&&!gameOver){
+    endChess(d.winner,d.endReason||"انتهت المباراة");
+    return;
+   }
+   if(d.status==="waiting"){
+    $("status").textContent="مستني خصم يدخل، رمز الغرفة: "+code;
+   }else{
+    updateChessStatus();
+   }
+   checkGameEnd();
+  },function(e){console.log(e);});
+}
+async function pushOnlineMove(move){
+ if(!chessRoomCode)return;
+ const ref=db.collection("chessRooms").doc(chessRoomCode);
+ const snap=await ref.get();
+ const d=snap.exists?snap.data():{};
+ const moves=(d.moves||[]).concat([{
+  from:move.from,to:move.to,san:move.san,by:currentUid,at:Date.now()
+ }]);
+ const update={
+  fen:game.fen(),
+  turn:game.turn(),
+  moves:moves,
+  lastMoveAt:Date.now(),
+  status:"playing"
+ };
+ if(game.in_checkmate()){
+  update.status="finished";
+  update.winner=myColor;
+  update.endReason="كش مات ♟️";
+ }else if(game.in_draw()||game.in_stalemate()){
+  update.status="finished";
+  update.winner="draw";
+  update.endReason="تعادل";
+ }
+ await ref.update(update);
+}
+
+// ===== الخصم العشوائي =====
+async function randomMatch(gameType){
+ toast("بدور على خصم عشوائي... 🎲");
+ const queueRef=db.collection("matchQueue");
+ const snap=await queueRef
+  .where("game","==",gameType)
+  .where("status","==","waiting")
+  .limit(10).get();
+ let found=null;
+ snap.forEach(function(doc){
+  const d=doc.data();
+  if(!found&&d.uid!==currentUid&&Date.now()-d.createdAt<120000){
+   found={id:doc.id,data:d};
+  }
+ });
+ if(found){
+  await queueRef.doc(found.id).update({
+   status:"matched",matchedUid:currentUid,matchedName:currentUser
+  });
+  const code=found.data.roomCode;
+  await notifyUser(found.data.uid,
+   "🎲 لقينا لك خصم في "+gameTypeLabel(gameType)+": "+currentUser);
+  joinRandomRoom(gameType,code,false);
+  return;
+ }
+ const code=makeRoomCode();
+ await createRoomForGame(gameType,code,true);
+ const myQueue=await queueRef.add({
+  game:gameType,uid:currentUid,name:currentUser,
+  roomCode:code,status:"waiting",createdAt:Date.now()
+ });
+ toast("مستني خصم يدخل، متطلعش من الصفحة");
+ const unsub=myQueue.onSnapshot(function(s){
+  if(!s.exists)return;
+  const d=s.data();
+  if(d.status==="matched"){
+   unsub();
+   toast("لقينا خصم: "+d.matchedName+" 🎉");
+   soundWin();
+  }
+ });
+ setTimeout(async function(){
+  const s=await myQueue.get();
+  if(s.exists&&s.data().status==="waiting"){
+   await myQueue.update({status:"expired"});
+   unsub();
+   toast("ملقيناش خصم دلوقتي، جرب تاني أو اعمل غرفة وابعت الرمز");
+  }
+ },90000);
+}
+function gameTypeLabel(type){
+ return {chess:"الشطرنج",connect:"أربعة على التوالي",dice:"النرد",
+  challenge:"تحدي الحساب",quiz:"المعلومات",snake:"السلم والثعبان"}[type]||type;
+}
+async function createRoomForGame(type,code,isRandom){
+ if(type==="chess"){
+  timeLimit=Number($("timeSel").value);
+  await db.collection("chessRooms").doc(code).set({
+   hostUid:currentUid,hostName:currentUser,hostRating:myRating,
+   guestUid:"",guestName:"",guestRating:1200,
+   fen:"start",turn:"w",status:"waiting",hostColor:"w",
+   timeLimit:timeLimit,timeLeftW:timeLimit||600,timeLeftB:timeLimit||600,
+   winner:"",endReason:"",drawOfferBy:"",moves:[],
+   createdAt:Date.now(),lastMoveAt:Date.now()
+  });
+  enterChessRoom(code,"w","خصم عشوائي...");
+ }else if(type==="quiz"){
+  await createQuizRoomWithCode(code);
+ }else if(type==="snake"){
+  await createSnakeRoomWithCode(code);
+ }else{
+  await createOtherRoomWithCode(type,code);
+ }
+}
+async function joinRandomRoom(type,code){
+ if(type==="chess"){
+  $("roomCode").value=code;
+  await joinChessRoom();
+ }else if(type==="quiz"){
+  $("quizCode").value=code;
+  await joinQuizRoom();
+ }else if(type==="snake"){
+  $("snakeCode").value=code;
+  await joinSnakeRoom();
+ }else{
+  $(type+"Code").value=code;
+  await joinOtherRoom(type);
+ }
+}
+
+// ===== الشات =====
+let chatContext={collection:"",docId:""};
+function listenChat(collection,docId,boxId){
+ chatContext={collection:collection,docId:docId};
+ if(unsubChat)unsubChat();
+ unsubChat=db.collection(collection).doc(docId)
+  .collection("chat").orderBy("createdAt","asc").limit(80)
+  .onSnapshot(function(snap){
+   let html="";
+   snap.forEach(function(doc){
+    const m=doc.data();
+    html+='<div class="chatMsg"><b>'+esc(m.name)+":</b> "+
+     esc(m.text)+"</div>";
+   });
+   $(boxId).innerHTML=html||"<p>لسه مفيش رسايل، ابدأ انت.</p>";
+   $(boxId).scrollTop=$(boxId).scrollHeight;
+  },function(e){console.log(e);});
+}
+async function sendChat(kind){
+ const input=$(kind+"ChatInput");
+ const text=input.value.trim().slice(0,300);
+ if(!text)return;
+ if(!chatContext.docId){
+  toast("الشات بيشتغل في الغرف الأونلاين بس");
+  return;
+ }
+ input.value="";
+ await db.collection(chatContext.collection).doc(chatContext.docId)
+  .collection("chat").add({
+   uid:currentUid,name:currentUser,text:text,createdAt:Date.now()
+  });
+}
+// ===== ألغاز الشطرنج =====
+const PUZZLES=[
+ {fen:"6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+  solution:["e1e8"],text:"الأبيض يلعب ويميت في نقلة"},
+ {fen:"r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
+  solution:["h5f7"],text:"الأبيض يلعب ويميت في نقلة"},
+ {fen:"6k1/6pp/8/8/8/8/6PP/3Q2K1 w - - 0 1",
+  solution:["d1d8"],text:"الأبيض يلعب ويميت في نقلة"},
+ {fen:"2rr1k2/pp1bpp1p/2n1p2p/q2P4/2B1P3/2N2N2/PP3PPP/R1BQ1RK1 w - - 0 1",
+  solution:["d5c6"],text:"الأبيض يلعب ويكسب قطعة"},
+ {fen:"r2q1rk1/pp1bppbp/2np1np1/8/3NP3/2N1BP2/PPP3PP/R2QKB1R w KQ - 0 1",
+  solution:["d4c6"],text:"الأبيض يلعب ويكسب قطعة"},
+ {fen:"6k1/pp3ppp/8/8/8/8/PP3PPP/6K1 w - - 0 1",
+  solution:["g1f2"],text:"نهاية بيادق، قرب الملك"}
+];
+let currentPuzzle=null;
+function startPuzzle(){
+ chessMode="puzzle";
+ puzzleMode=true;
+ currentBot=null;
+ currentPuzzle=PUZZLES[Math.floor(Math.random()*PUZZLES.length)];
+ puzzleSolution=currentPuzzle.solution.slice();
+ puzzleStep=0;
+ myColor=currentPuzzle.fen.split(" ")[1];
+ boardFlipped=(myColor==="b");
+ timeLimit=0;
+ $("opponentTitle").textContent="🧩 لغز شطرنج";
+ $("tournamentInfo").textContent=currentPuzzle.text;
+ beginChessGame(currentPuzzle.fen);
+ $("status").textContent="🧩 "+currentPuzzle.text;
+}
+function checkPuzzleMove(move){
+ const played=move.from+move.to;
+ const expected=puzzleSolution[puzzleStep];
+ if(played===expected){
+  puzzleStep++;
+  if(puzzleStep>=puzzleSolution.length){
+   gameOver=true;
+   $("status").textContent="برافو! حليت اللغز 🎉";
+   soundWin();
+   addCoins(25,"حل لغز 🧩");
+   addXp(15);
+   setTimeout(function(){
+    if(confirm("حليته! عايز لغز تاني؟"))startPuzzle();
+   },700);
+  }else{
+   $("status").textContent="صح، كمل...";
+  }
+ }else{
+  soundLose();
+  $("status").textContent="مش دي النقلة الصح، جرب تاني";
+  setTimeout(function(){
+   game.undo();
+   lastMove=null;
+   renderBoard();
+   $("status").textContent="🧩 "+currentPuzzle.text;
+  },800);
+ }
+}
+
+// ===== تدريب النهايات =====
+const ENDGAMES=[
+ {fen:"8/8/4k3/8/8/4K3/4P3/8 w - - 0 1",name:"ملك وبيدق ضد ملك"},
+ {fen:"8/5k2/8/8/8/8/5K2/4R3 w - - 0 1",name:"ملك وقلعة ضد ملك"},
+ {fen:"8/8/4k3/8/8/4K3/8/3Q4 w - - 0 1",name:"ملك ووزير ضد ملك"},
+ {fen:"8/pp3k2/8/8/8/8/PP3K2/8 w - - 0 1",name:"نهاية بيادق متعادلة"},
+ {fen:"8/8/1k6/8/8/1K6/1P6/8 w - - 0 1",name:"بيدق على العمود التاني"}
+];
+function startEndgame(){
+ chessMode="bot";
+ puzzleMode=false;
+ currentBot=BOTS[5];
+ const eg=ENDGAMES[Math.floor(Math.random()*ENDGAMES.length)];
+ myColor="w";
+ boardFlipped=false;
+ timeLimit=0;
+ $("opponentTitle").textContent="🎓 تدريب نهاية: "+eg.name;
+ $("tournamentInfo").textContent="ضد "+currentBot.emoji+" "+currentBot.name+
+  "، اكسب النهاية دي";
+ beginChessGame(eg.fen);
+ bumpTask("playChess");
+}
+
+// ===== البطولة السداسية =====
+function startTournament(){
+ const names=[1,2,3,4,5,6].map(function(i){
+  return $("tp"+i).value.trim()||("اللاعب "+i);
+ });
+ const matches=[];
+ for(let i=0;i<6;i++){
+  for(let j=i+1;j<6;j++){
+   matches.push({white:i,black:j,result:""});
+  }
+ }
+ tournament={
+  names:names,
+  points:[0,0,0,0,0,0],
+  matches:matches,
+  current:0
+ };
+ toast("بدأت البطولة، "+matches.length+" مباراة 🏆");
+ playTournamentMatch();
+}
+function playTournamentMatch(){
+ if(!tournament)return;
+ if(tournament.current>=tournament.matches.length){
+  showTournamentTable(true);
+  const best=Math.max.apply(null,tournament.points);
+  const winners=tournament.names.filter(function(n,i){
+   return tournament.points[i]===best;
+  });
+  $("status").textContent="🏆 بطل البطولة: "+winners.join(" و")+
+   " بـ"+best+" نقطة";
+  soundWin();
+  addCoins(100,"إنهاء بطولة 🏆");
+  return;
+ }
+ const m=tournament.matches[tournament.current];
+ chessMode="local";
+ puzzleMode=false;
+ currentBot=null;
+ myColor="w";
+ boardFlipped=false;
+ timeLimit=Number($("timeSel").value);
+ $("opponentTitle").textContent="🏆 "+tournament.names[m.white]+
+  " ⚪ ضد "+tournament.names[m.black]+" ⚫";
+ $("tournamentInfo").textContent="مباراة "+(tournament.current+1)+
+  " من "+tournament.matches.length;
+ beginChessGame();
+ showTournamentTable(false);
+}
+function recordTournamentResult(winner){
+ if(!tournament)return;
+ const m=tournament.matches[tournament.current];
+ if(!m||m.result)return;
+ m.result=winner;
+ if(winner==="draw"){
+  tournament.points[m.white]+=0.5;
+  tournament.points[m.black]+=0.5;
+ }else if(winner==="w"){
+  tournament.points[m.white]+=1;
+ }else{
+  tournament.points[m.black]+=1;
+ }
+ tournament.current++;
+ showTournamentTable(false);
+ setTimeout(function(){
+  if(confirm("المباراة الجاية في البطولة؟"))playTournamentMatch();
+ },900);
+}
+function showTournamentTable(final){
+ if(!tournament)return;
+ const order=tournament.names.map(function(n,i){
+  return {name:n,points:tournament.points[i]};
+ }).sort(function(a,b){return b.points-a.points;});
+ let html="<h3>"+(final?"🏆 الترتيب النهائي":"🏆 ترتيب البطولة")+"</h3><table>"+
+  "<tr><th>#</th><th>اللاعب</th><th>النقاط</th></tr>";
+ order.forEach(function(p,i){
+  html+="<tr><td>"+(i+1)+"</td><td>"+esc(p.name)+"</td><td>"+
+   p.points+"</td></tr>";
+ });
+ html+="</table>";
+ if(final){
+  html+='<button class="green wide" onclick="goHome()">رجوع للرئيسية</button>';
+ }
+ $("tournamentBox").innerHTML=html;
+ $("tournamentBox").classList.remove("hidden");
+}
+
+// ===== التصنيف =====
+async function loadRanking(){
+ $("rankingBox").classList.remove("hidden");
+ $("rankingTable").innerHTML="جاري التحميل...";
+ const snap=await db.collection("users")
+  .orderBy("rating","desc").limit(30).get();
+ const rows=[];
+ snap.forEach(function(doc){
+  const d=doc.data();
+  rows.push({
+   name:(d.avatar||"♟️")+" "+(d.displayName||d.username),
+   rating:d.rating||1200,
+   wins:d.wins||0,
+   me:doc.id===currentUid,
+   bot:false
+  });
+ });
+ BOTS.forEach(function(b){
+  rows.push({
+   name:b.emoji+" "+b.name+" (بوت)",
+   rating:b.rating,wins:"-",me:false,bot:true
+  });
+ });
+ rows.sort(function(a,b){return b.rating-a.rating;});
+ let html="<table><tr><th>#</th><th>اللاعب</th><th>التقييم</th><th>فوز</th></tr>";
+ rows.slice(0,30).forEach(function(r,i){
+  html+='<tr class="'+(r.me?"meRow":"")+'"><td>'+(i+1)+"</td><td>"+
+   esc(r.name)+(r.me?" 👈 انت":"")+"</td><td>"+r.rating+
+   "</td><td>"+r.wins+"</td></tr>";
+ });
+ html+="</table>";
+ $("rankingTable").innerHTML=html;
+}
+
+// ===== غرف الألعاب الجانبية =====
+let otherType="",otherCode="",otherState=null,otherPlayers=[];
+let myOtherIndex=0,isOnlineOther=false,otherHost=false;
+
+function defaultOtherState(type,playerCount){
+ if(type==="connect"){
+  return {board:new Array(42).fill(0),turn:1,winner:0,started:true};
+ }
+ if(type==="dice"){
+  return {scores:new Array(playerCount).fill(0),turn:0,lastRoll:0,
+   winner:-1,started:true};
+ }
+ if(type==="challenge"){
+  return {scores:new Array(playerCount).fill(0),
+   question:newMathQuestion(),locked:false,winner:-1,started:true};
+ }
+ return {};
+}
+function playerCountFor(type){
+ if(type==="connect")return 2;
+ return Number($(type+"Players").value)||2;
+}
+async function createOtherRoom(type){
+ const code=makeRoomCode();
+ await createOtherRoomWithCode(type,code);
+ $(type+"Msg").textContent="رمز غرفتك: "+code+"، ابعته لصحابك";
+}
+async function createOtherRoomWithCode(type,code){
+ otherType=type;otherCode=code;isOnlineOther=true;otherHost=true;
+ myOtherIndex=0;
+ otherPlayers=[{uid:currentUid,name:currentUser}];
+ otherState=defaultOtherState(type,playerCountFor(type));
+ otherState.started=false;
+ await db.collection("otherRooms").doc(code).set({
+  type:type,hostUid:currentUid,
+  players:otherPlayers,
+  maxPlayers:playerCountFor(type),
+  state:otherState,status:"waiting",
+  createdAt:Date.now()
+ });
+ showScreen(type+"Screen");
+ listenOtherRoom(code);
+ listenChat("otherRooms",code,type+"Chat");
+ renderOther();
+ toast("الغرفة اتعملت، الرمز "+code);
+}
+async function joinOtherRoom(type){
+ const code=$(type+"Code").value.trim().toUpperCase();
+ if(!code){$(type+"Msg").textContent="اكتب رمز الغرفة";return;}
+ const ref=db.collection("otherRooms").doc(code);
+ const snap=await ref.get();
+ if(!snap.exists){
+  $(type+"Msg").textContent="مفيش غرفة بالرمز ده";
+  return;
+ }
+ const d=snap.data();
+ if(d.type!==type){
+  $(type+"Msg").textContent="الرمز ده للعبة تانية";
+  return;
+ }
+ let players=d.players||[];
+ let idx=players.findIndex(function(p){return p.uid===currentUid;});
+ if(idx===-1){
+  if(players.length>=(d.maxPlayers||2)){
+   $(type+"Msg").textContent="الغرفة مليانة";
+   return;
+  }
+  players.push({uid:currentUid,name:currentUser});
+  idx=players.length-1;
+  const state=d.state;
+  if(players.length>=(d.maxPlayers||2))state.started=true;
+  await ref.update({players:players,state:state,
+   status:state.started?"playing":"waiting"});
+ }
+ otherType=type;otherCode=code;isOnlineOther=true;
+ otherHost=(d.hostUid===currentUid);
+ myOtherIndex=idx;
+ showScreen(type+"Screen");
+ listenOtherRoom(code);
+ listenChat("otherRooms",code,type+"Chat");
+}
+function listenOtherRoom(code){
+ if(unsubOther)unsubOther();
+ unsubOther=db.collection("otherRooms").doc(code)
+  .onSnapshot(function(snap){
+   if(!snap.exists)return;
+   const d=snap.data();
+   otherPlayers=d.players||[];
+   otherState=d.state;
+   renderOther();
+  },function(e){console.log(e);});
+}
+async function pushOtherState(){
+ if(!isOnlineOther||!otherCode){
+  renderOther();
+  return;
+ }
+ await db.collection("otherRooms").doc(otherCode)
+  .update({state:otherState,players:otherPlayers});
+}
+function startLocalOther(type){
+ otherType=type;otherCode="";isOnlineOther=false;otherHost=true;
+ myOtherIndex=-1;
+ const count=playerCountFor(type);
+ otherPlayers=[];
+ for(let i=0;i<count;i++){
+  otherPlayers.push({uid:"local"+i,name:"اللاعب "+(i+1)});
+ }
+ otherState=defaultOtherState(type,count);
+ showScreen(type+"Screen");
+ renderOther();
+ bumpTask("playSide");
+}
+function renderOther(){
+ if(!otherState)return;
+ if(otherType==="connect")renderConnect();
+ if(otherType==="dice")renderDice();
+ if(otherType==="challenge")renderChallenge();
+}
+function otherPlayerName(i){
+ return otherPlayers[i]?otherPlayers[i].name:("اللاعب "+(i+1));
+}
+function canPlayOther(turnIndex){
+ if(!otherState.started)return false;
+ if(!isOnlineOther)return true;
+ return myOtherIndex===turnIndex;
+}
+
+// ===== أربعة على التوالي =====
+function startLocalConnect(){startLocalOther("connect");}
+function renderConnect(){
+ const s=otherState;
+ let html="";
+ for(let i=0;i<42;i++){
+  const v=s.board[i];
+  html+='<div class="cell '+(v===1?"redDisc":v===2?"yellowDisc":"")+
+   '" onclick="dropDisc('+(i%7)+')"></div>';
+ }
+ $("connectBoard").innerHTML=html;
+ if(!s.started){
+  $("connectStatus").textContent="مستني لاعب تاني، الرمز: "+otherCode;
+ }else if(s.winner===3){
+  $("connectStatus").textContent="تعادل، اللوحة اتملت 🤝";
+ }else if(s.winner){
+  $("connectStatus").textContent=otherPlayerName(s.winner-1)+" كسب 🏆 "+
+   (s.winner===1?"🔴":"🟡");
+ }else{
+  $("connectStatus").textContent="دور "+otherPlayerName(s.turn-1)+
+   (s.turn===1?" 🔴":" 🟡")+
+   (isOnlineOther?(myOtherIndex===s.turn-1?", دورك":", مستني خصمك"):"");
+ }
+}
+async function dropDisc(col){
+ const s=otherState;
+ if(!s||s.winner||!s.started)return;
+ if(!canPlayOther(s.turn-1)){
+  toast("مش دورك");
+  return;
+ }
+ let placed=-1;
+ for(let row=5;row>=0;row--){
+  const idx=row*7+col;
+  if(s.board[idx]===0){placed=idx;break;}
+ }
+ if(placed===-1){toast("العمود ده مليان");return;}
+ s.board[placed]=s.turn;
+ soundMove();
+ if(connectWins(s.board,s.turn)){
+  s.winner=s.turn;
+  soundWin();
+  if(!isOnlineOther||myOtherIndex===s.turn-1){
+   addCoins(30,"فوز أربعة على التوالي 🔴");
+   bumpTask("winGame");
+  }
+ }else if(s.board.every(function(v){return v!==0;})){
+  s.winner=3;
+ }else{
+  s.turn=s.turn===1?2:1;
+ }
+ await pushOtherState();
+ renderOther();
+}
+function connectWins(board,player){
+ const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+ for(let r=0;r<6;r++){
+  for(let c=0;c<7;c++){
+   if(board[r*7+c]!==player)continue;
+   for(const d of dirs){
+    let count=1;
+    for(let k=1;k<4;k++){
+     const nr=r+d[0]*k,nc=c+d[1]*k;
+     if(nr<0||nr>5||nc<0||nc>6)break;
+     if(board[nr*7+nc]===player)count++;else break;
+    }
+    if(count>=4)return true;
+   }
+  }
+ }
+ return false;
+}
+async function resetConnect(){
+ if(isOnlineOther&&!otherHost){
+  toast("صاحب الغرفة بس يقدر يبدأ من جديد");
+  return;
+ }
+ otherState=defaultOtherState("connect",2);
+ otherState.started=otherPlayers.length>=2||!isOnlineOther;
+ await pushOtherState();
+ renderOther();
+}
+
+// ===== سباق النرد =====
+function startLocalDice(){startLocalOther("dice");}
+const DICE_FACES=["🎲","⚀","⚁","⚂","⚃","⚄","⚅"];
+function renderDice(){
+ const s=otherState;
+ $("diceFace").textContent=DICE_FACES[s.lastRoll||0];
+ $("diceScores").innerHTML=s.scores.map(function(score,i){
+  return '<div class="row"><span>'+(s.turn===i&&s.winner===-1?"👉 ":"")+
+   esc(otherPlayerName(i))+'</span><b>'+score+" / 30</b></div>";
+ }).join("");
+ if(!s.started){
+  $("diceStatus").textContent="مستني اللاعبين يكملوا، الرمز: "+otherCode+
+   " ("+otherPlayers.length+" دخلوا)";
+ }else if(s.winner>=0){
+  $("diceStatus").textContent=otherPlayerName(s.winner)+" كسب السباق 🏆";
+ }else{
+  $("diceStatus").textContent="دور "+otherPlayerName(s.turn)+
+   (isOnlineOther?(myOtherIndex===s.turn?", دورك":", مستنيه"):"");
+ }
+}
+async function rollDice(){
+ const s=otherState;
+ if(!s||s.winner>=0||!s.started)return;
+ if(!canPlayOther(s.turn)){toast("مش دورك");return;}
+ const roll=1+Math.floor(Math.random()*6);
+ s.lastRoll=roll;
+ s.scores[s.turn]+=roll;
+ beep(300+roll*60,0.1);
+ if(s.scores[s.turn]>=30){
+  s.winner=s.turn;
+  soundWin();
+  if(!isOnlineOther||myOtherIndex===s.turn){
+   addCoins(30,"فوز سباق النرد 🎲");
+   bumpTask("winGame");
+  }
+ }else if(roll!==6){
+  s.turn=(s.turn+1)%s.scores.length;
+ }else{
+  toast("جبت 6، العب تاني 🎉");
+ }
+ await pushOtherState();
+ renderOther();
+}
+async function resetDice(){
+ if(isOnlineOther&&!otherHost){
+  toast("صاحب الغرفة بس يقدر يبدأ من جديد");
+  return;
+ }
+ otherState=defaultOtherState("dice",otherPlayers.length||2);
+ otherState.started=!isOnlineOther||
+  otherPlayers.length>=playerCountFor("dice");
+ await pushOtherState();
+ renderOther();
+}
+
+// ===== تحدي الحساب =====
+function newMathQuestion(){
+ const ops=["+","-","×"];
+ const op=ops[Math.floor(Math.random()*ops.length)];
+ let a,b,answer;
+ if(op==="+"){a=5+Math.floor(Math.random()*95);b=5+Math.floor(Math.random()*95);answer=a+b;}
+ else if(op==="-"){a=20+Math.floor(Math.random()*80);b=1+Math.floor(Math.random()*a);answer=a-b;}
+ else{a=2+Math.floor(Math.random()*11);b=2+Math.floor(Math.random()*11);answer=a*b;}
+ return {text:a+" "+op+" "+b+" = ؟",answer:answer};
+}
+function startLocalChallenge(){startLocalOther("challenge");}
+function renderChallenge(){
+ const s=otherState;
+ $("challengeQuestion").textContent=s.question?s.question.text:"؟";
+ $("challengeScores").innerHTML=s.scores.map(function(score,i){
+  return '<div class="row"><span>'+esc(otherPlayerName(i))+
+   '</span><b>'+score+" / 10</b></div>";
+ }).join("");
+ if(!s.started){
+  $("challengeStatus").textContent="مستني اللاعبين يكملوا، الرمز: "+otherCode;
+ }else if(s.winner>=0){
+  $("challengeStatus").textContent=otherPlayerName(s.winner)+" كسب التحدي 🏆";
+ }else{
+  $("challengeStatus").textContent="أسرع إجابة صح تاخد نقطة ⚡";
+ }
+}
+async function answerChallenge(){
+ const s=otherState;
+ if(!s||s.winner>=0||!s.started||s.locked)return;
+ const val=Number($("challengeAnswer").value);
+ if($("challengeAnswer").value===""){toast("اكتب إجابة الأول");return;}
+ const myIdx=isOnlineOther?myOtherIndex:0;
+ if(val===s.question.answer){
+  s.locked=true;
+  s.scores[myIdx]++;
+  soundWin();
+  $("challengeAnswer").value="";
+  if(s.scores[myIdx]>=10){
+   s.winner=myIdx;
+   addCoins(40,"فوز تحدي الحساب ⚡");
+   bumpTask("winGame");
+  }else{
+   toast("صح! نقطة ليك ✅");
+   setTimeout(async function(){
+    s.question=newMathQuestion();
+    s.locked=false;
+    await pushOtherState();
+    renderOther();
+   },900);
+  }
+ }else{
+  soundLose();
+  toast("غلط، جرب تاني");
+  $("challengeAnswer").value="";
+ }
+ await pushOtherState();
+ renderOther();
+}
+async function resetChallenge(){
+ if(isOnlineOther&&!otherHost){
+  toast("صاحب الغرفة بس يقدر يبدأ من جديد");
+  return;
+ }
+ otherState=defaultOtherState("challenge",otherPlayers.length||2);
+ otherState.started=!isOnlineOther||
+  otherPlayers.length>=playerCountFor("challenge");
+ await pushOtherState();
+ renderOther();
+}
+// ===== بنك الأسئلة =====
+const QUESTIONS={
+general:[
+["ما هي أكبر دولة في العالم مساحة؟","روسيا","الصين","كندا","أمريكا"],
+["كم عدد قارات العالم؟","7","5","6","8"],
+["ما هي عملة اليابان؟","الين","الوون","اليوان","الدولار"],
+["أي كوكب يسمى الكوكب الأحمر؟","المريخ","الزهرة","المشتري","زحل"],
+["كم دقيقة في اليوم الكامل؟","1440","1240","1600","720"],
+["ما هي أطول أنهار العالم؟","النيل","الأمازون","اليانجتسي","المسيسيبي"],
+["في أي عام هبط الإنسان على القمر؟","1969","1959","1979","1989"],
+["ما هو أسرع حيوان بري؟","الفهد","الأسد","الحصان","الغزال"]],
+science:[
+["ما هو الرمز الكيميائي للماء؟","H2O","CO2","O2","NaCl"],
+["كم عظمة في جسم الإنسان البالغ؟","206","186","226","256"],
+["ما هي أقرب نجمة للأرض؟","الشمس","الشعرى","القمر","المريخ"],
+["أي غاز نتنفسه لنعيش؟","الأكسجين","النيتروجين","الهيدروجين","الهيليوم"],
+["ما هي وحدة قياس القوة؟","نيوتن","جول","واط","أمبير"],
+["كم سرعة الضوء تقريبًا؟","300 ألف كم/ث","150 ألف كم/ث","30 ألف كم/ث","مليون كم/ث"],
+["ما هو أكبر عضو في جسم الإنسان؟","الجلد","الكبد","القلب","الرئة"],
+["أي معدن سائل في حرارة الغرفة؟","الزئبق","الحديد","النحاس","الألومنيوم"]],
+sport:[
+["كم لاعبًا في فريق كرة القدم داخل الملعب؟","11","10","9","12"],
+["كل كم سنة تقام كأس العالم؟","4 سنوات","سنتين","3 سنوات","5 سنوات"],
+["في أي رياضة يستخدم مصطلح كش مات؟","الشطرنج","التنس","الملاكمة","الجولف"],
+["كم عدد حلقات الشعار الأولمبي؟","5","4","6","7"],
+["ما هي أطول سباقات الجري الأولمبية؟","الماراثون","100 متر","400 متر","1500 متر"],
+["أي دولة فازت بأول كأس عالم؟","أوروجواي","البرازيل","إيطاليا","الأرجنتين"],
+["كم دقيقة مدة مباراة كرة السلة في NBA؟","48","40","60","36"],
+["في التنس، ما اسم النتيجة صفر؟","Love","Zero","Nil","Ace"]],
+geo:[
+["ما هي عاصمة أستراليا؟","كانبرا","سيدني","ملبورن","بيرث"],
+["أي صحراء هي الأكبر في العالم؟","الصحراء الكبرى","جوبي","الربع الخالي","كالاهاري"],
+["ما هي عاصمة كندا؟","أوتاوا","تورونتو","فانكوفر","مونتريال"],
+["أي دولة فيها أكبر عدد سكان؟","الهند","الصين","أمريكا","إندونيسيا"],
+["ما هو أصغر محيطات العالم؟","المتجمد الشمالي","الهندي","الأطلسي","الهادئ"],
+["في أي قارة تقع دولة تشيلي؟","أمريكا الجنوبية","أفريقيا","آسيا","أوروبا"],
+["ما هي أعلى قمة في أفريقيا؟","كليمنجارو","الأطلس","كينيا","إثيوبيا"],
+["أي نهر يمر ببغداد؟","دجلة","الفرات","النيل","الأردن"]],
+history:[
+["من أول رئيس للولايات المتحدة؟","جورج واشنطن","لينكولن","جيفرسون","روزفلت"],
+["في أي عام انتهت الحرب العالمية الثانية؟","1945","1939","1941","1950"],
+["من بنى الهرم الأكبر؟","خوفو","خفرع","منقرع","رمسيس الثاني"],
+["أي إمبراطورية سقطت عام 1453؟","البيزنطية","الرومانية","الفارسية","العثمانية"],
+["من قائد المسلمين في حطين؟","صلاح الدين","خالد بن الوليد","عمرو بن العاص","طارق بن زياد"],
+["متى قامت ثورة 1919 في مصر؟","1919","1882","1952","1936"],
+["من أول من طار بطائرة؟","الأخوان رايت","إديسون","بل","ماركوني"],
+["أي حضارة بنت ماتشو بيتشو؟","الإنكا","المايا","الأزتك","الفراعنة"]],
+movies:[
+["من بطل فيلم تيتانيك؟","ليوناردو دي كابريو","براد بيت","توم كروز","مات ديمون"],
+["أي فيلم فيه شخصية دارث فيدر؟","حرب النجوم","ستار تريك","المصفوفة","أفاتار"],
+["كم جزءًا في سلسلة هاري بوتر السينمائية؟","8","7","6","9"],
+["من مخرج فيلم Inception؟","كريستوفر نولان","سبيلبرج","تارانتينو","سكورسيزي"],
+["أي فيلم رسوم فيه سمكة نيمو؟","البحث عن نيمو","حكاية لعبة","شريك","الأسد الملك"],
+["ما اسم المدينة في فيلم باتمان؟","جوثام","متروبوليس","نيويورك","لوس أنجلوس"],
+["من لعب دور الجوكر في The Dark Knight؟","هيث ليدجر","خواكين فينيكس","جاك نيكلسون","جاريد ليتو"],
+["أي فيلم فاز بأوسكار أفضل فيلم 2020؟","Parasite","1917","Joker","Once Upon a Time"]],
+animals:[
+["كم قلبًا للأخطبوط؟","3","1","2","4"],
+["ما هو أكبر حيوان على الأرض؟","الحوت الأزرق","الفيل","الزرافة","القرش"],
+["كم رجلًا للعنكبوت؟","8","6","10","12"],
+["أي طائر لا يستطيع الطيران؟","البطريق","النسر","البومة","الغراب"],
+["ما هو أذكى حيوان بحري؟","الدولفين","القرش","الأخطبوط","الحوت"],
+["كم سنة يعيش السلحفاة العملاقة تقريبًا؟","أكثر من 100","20","40","60"],
+["أي حيوان يسمى سفينة الصحراء؟","الجمل","الحصان","الحمار","الماعز"],
+["ما لون دم الأخطبوط؟","أزرق","أحمر","أخضر","أسود"]],
+tech:[
+["من أسس شركة مايكروسوفت؟","بيل جيتس","ستيف جوبز","إيلون ماسك","زوكربيرج"],
+["ماذا يعني اختصار WWW؟","World Wide Web","World Web Window","Wide World Web","Web World Wide"],
+["في أي عام صدر أول آيفون؟","2007","2005","2010","2003"],
+["ما هي لغة برمجة المتصفح الأساسية؟","JavaScript","Python","Java","C++"],
+["كم بت في البايت الواحد؟","8","4","16","32"],
+["من اخترع الويب؟","تيم بيرنرز لي","بيل جيتس","آلان تورينج","لينوس تورفالدز"],
+["ما اسم أول كمبيوتر شخصي من آبل؟","Apple I","Macintosh","iMac","Lisa"],
+["أي شركة صنعت نظام أندرويد أصلًا؟","Android Inc","جوجل","سامسونج","نوكيا"]]
+};
+function pickQuestion(){
+ const cat=$("quizCategory").value;
+ let pool=[];
+ if(cat&&QUESTIONS[cat])pool=QUESTIONS[cat];
+ else Object.keys(QUESTIONS).forEach(function(k){pool=pool.concat(QUESTIONS[k]);});
+ const q=pool[Math.floor(Math.random()*pool.length)];
+ const options=[q[1],q[2],q[3],q[4]]
+  .sort(function(){return Math.random()-0.5;});
+ return {text:q[0],correct:q[1],options:options};
+}
+
+// ===== حالة المعلومات =====
+let quizMode="solo";
+let quizState=null,quizCode="",quizPlayersList=[],myQuizIndex=0;
+let quizAnswered=false,monsterTimer=null;
+
+function newQuizState(names){
+ return {
+  scores:names.map(function(){return 0;}),
+  question:pickQuestion(),
+  target:Number($("quizTarget").value)||15,
+  winner:-1,started:true,locked:false
+ };
+}
+function startSoloQuiz(){
+ quizMode="solo";
+ quizPlayersList=[{uid:currentUid,name:currentUser}];
+ myQuizIndex=0;
+ quizState=newQuizState([currentUser]);
+ showScreen("quizScreen");
+ renderQuiz();
+ bumpTask("playSide");
+}
+function startMonsterQuiz(){
+ quizMode="monster";
+ quizPlayersList=[{uid:currentUid,name:currentUser},
+  {uid:"monster",name:"الوحش 👹"}];
+ myQuizIndex=0;
+ quizState=newQuizState([currentUser,"الوحش"]);
+ showScreen("quizScreen");
+ renderQuiz();
+ scheduleMonster();
+ bumpTask("playSide");
+}
+function scheduleMonster(){
+ clearTimeout(monsterTimer);
+ if(quizMode!=="monster"||!quizState||quizState.winner>=0)return;
+ const delay=2500+Math.random()*3500;
+ monsterTimer=setTimeout(function(){
+  if(quizMode!=="monster"||quizState.locked||quizState.winner>=0)return;
+  const accuracy=Number($("monsterLevel").value)||0.8;
+  if(Math.random()<accuracy){
+   quizState.scores[1]++;
+   toast("الوحش جاوب صح 👹");
+   soundLose();
+   afterQuizPoint(1);
+  }else{
+   toast("الوحش غلط! فرصتك 😄");
+   scheduleMonster();
+  }
+  renderQuiz();
+ },delay);
+}
+function renderQuiz(){
+ if(!quizState)return;
+ const s=quizState;
+ $("quizQuestion").textContent=s.question?s.question.text:"؟";
+ $("quizScores").innerHTML=s.scores.map(function(score,i){
+  const name=quizPlayersList[i]?quizPlayersList[i].name:("اللاعب "+(i+1));
+  return '<div class="row"><span>'+esc(name)+'</span><b>'+
+   score+" / "+s.target+"</b></div>";
+ }).join("");
+ if(!s.started){
+  $("quizStatus").textContent="مستني اللاعبين يكملوا، الرمز: "+quizCode+
+   " ("+quizPlayersList.length+" دخلوا)";
+ }else if(s.winner>=0){
+  const name=quizPlayersList[s.winner]?quizPlayersList[s.winner].name:"";
+  $("quizStatus").textContent=name+" كسب تحدي المعلومات 🏆";
+ }else{
+  $("quizStatus").textContent="أسرع إجابة صح تاخد نقطة 🧠";
+ }
+ quizAnswered=false;
+ $("quizOptions").innerHTML=(s.question?s.question.options:[]).map(function(opt){
+  return '<button class="optionBtn" onclick="answerQuiz(this,\''+
+   esc(opt).replace(/'/g,"\\'")+'\')">'+esc(opt)+"</button>";
+ }).join("");
+}
+async function answerQuiz(btn,answer){
+ if(!quizState||quizAnswered||quizState.winner>=0||!quizState.started)return;
+ if(answer===quizState.question.correct){
+  quizAnswered=true;
+  quizState.locked=true;
+  btn.style.background="#22c55e";
+  btn.style.color="#fff";
+  quizState.scores[myQuizIndex]++;
+  soundWin();
+  toast("صح! نقطة ليك ✅");
+  await afterQuizPoint(myQuizIndex);
+ }else{
+  btn.style.background="#ef4444";
+  btn.style.color="#fff";
+  btn.disabled=true;
+  soundLose();
+  toast("غلط، فكر تاني");
+ }
+ renderQuizScoresOnly();
+}
+function renderQuizScoresOnly(){
+ if(!quizState)return;
+ $("quizScores").innerHTML=quizState.scores.map(function(score,i){
+  const name=quizPlayersList[i]?quizPlayersList[i].name:("اللاعب "+(i+1));
+  return '<div class="row"><span>'+esc(name)+'</span><b>'+
+   score+" / "+quizState.target+"</b></div>";
+ }).join("");
+}
+async function afterQuizPoint(idx){
+ if(quizState.scores[idx]>=quizState.target){
+  quizState.winner=idx;
+  clearTimeout(monsterTimer);
+  if(idx===myQuizIndex){
+   soundWin();
+   addCoins(50,"فوز تحدي المعلومات 🧠");
+   addXp(25);
+   bumpTask("winGame");
+  }else{
+   soundLose();
+  }
+  if(quizMode==="online")await pushQuizState();
+  renderQuiz();
+  return;
+ }
+ if(quizMode==="online"){
+  await pushQuizState();
+  setTimeout(async function(){
+   if(quizState.winner>=0)return;
+   quizState.question=pickQuestion();
+   quizState.locked=false;
+   await pushQuizState();
+  },1200);
+ }else{
+  setTimeout(function(){
+   if(!quizState||quizState.winner>=0)return;
+   quizState.question=pickQuestion();
+   quizState.locked=false;
+   renderQuiz();
+   if(quizMode==="monster")scheduleMonster();
+  },1200);
+ }
+}
+function nextQuizQuestion(){
+ if(quizMode==="online"){
+  toast("السؤال بييجي لوحده بعد الإجابة الصح");
+  return;
+ }
+ clearTimeout(monsterTimer);
+ quizState.question=pickQuestion();
+ quizState.locked=false;
+ renderQuiz();
+ if(quizMode==="monster")scheduleMonster();
+}
+
+// ===== المعلومات أونلاين =====
+async function createQuizRoom(){
+ const code=makeRoomCode();
+ await createQuizRoomWithCode(code);
+ $("quizMsg").textContent="رمز غرفتك: "+code;
+}
+async function createQuizRoomWithCode(code){
+ quizMode="online";
+ quizCode=code;
+ myQuizIndex=0;
+ quizPlayersList=[{uid:currentUid,name:currentUser}];
+ quizState=newQuizState([currentUser]);
+ quizState.started=false;
+ quizState.scores=new Array(Number($("quizPlayers").value)||2).fill(0);
+ await db.collection("quizRooms").doc(code).set({
+  hostUid:currentUid,
+  players:quizPlayersList,
+  maxPlayers:Number($("quizPlayers").value)||2,
+  state:quizState,status:"waiting",createdAt:Date.now()
+ });
+ showScreen("quizScreen");
+ listenQuizRoom(code);
+ listenChat("quizRooms",code,"quizChat");
+ renderQuiz();
+}
+async function joinQuizRoom(){
+ const code=$("quizCode").value.trim().toUpperCase();
+ if(!code){$("quizMsg").textContent="اكتب رمز الغرفة";return;}
+ const ref=db.collection("quizRooms").doc(code);
+ const snap=await ref.get();
+ if(!snap.exists){$("quizMsg").textContent="مفيش غرفة بالرمز ده";return;}
+ const d=snap.data();
+ let players=d.players||[];
+ let idx=players.findIndex(function(p){return p.uid===currentUid;});
+ if(idx===-1){
+  if(players.length>=(d.maxPlayers||2)){
+   $("quizMsg").textContent="الغرفة مليانة";
+   return;
+  }
+  players.push({uid:currentUid,name:currentUser});
+  idx=players.length-1;
+  await ref.update({players:players});
+ }
+ quizMode="online";
+ quizCode=code;
+ myQuizIndex=idx;
+ showScreen("quizScreen");
+ listenQuizRoom(code);
+ listenChat("quizRooms",code,"quizChat");
+}
+function listenQuizRoom(code){
+ if(unsubQuiz)unsubQuiz();
+ unsubQuiz=db.collection("quizRooms").doc(code)
+  .onSnapshot(function(snap){
+   if(!snap.exists)return;
+   const d=snap.data();
+   quizPlayersList=d.players||[];
+   const oldQuestion=quizState&&quizState.question?
+    quizState.question.text:"";
+   quizState=d.state;
+   if(!quizState.question||quizState.question.text!==oldQuestion){
+    renderQuiz();
+   }else{
+    renderQuizScoresOnly();
+    if(quizState.winner>=0)renderQuiz();
+   }
+  },function(e){console.log(e);});
+}
+async function pushQuizState(){
+ if(!quizCode)return;
+ await db.collection("quizRooms").doc(quizCode)
+  .update({state:quizState,players:quizPlayersList});
+}
+async function startOnlineQuiz(){
+ if(quizMode!=="online"||!quizCode){
+  toast("اعمل غرفة أو ادخل غرفة الأول");
+  return;
+ }
+ quizState.started=true;
+ quizState.question=pickQuestion();
+ quizState.locked=false;
+ await pushQuizState();
+ renderQuiz();
+ toast("بدأ التحدي 🧠");
+ bumpTask("playSide");
+}
+
+// ===== السلم والثعبان =====
+const LADDERS={2:38,4:14,9:31,21:42,28:84,36:44,51:67,71:91,80:100};
+const SNAKES={16:6,47:26,49:11,56:53,62:19,64:60,87:24,93:73,95:75,98:78};
+const SNAKE_TOKENS=["🔴","🔵","🟢","🟡","🟣"];
+const SNAKE_COLORS=["#fecaca","#bfdbfe","#bbf7d0","#fef08a","#e9d5ff",
+ "#fed7aa","#a5f3fc","#fbcfe8","#d9f99d","#e7e5e4"];
+let snakeMode="local";
+let snakeState=null,snakeCode="",snakePlayersList=[],mySnakeIndex=0;
+let snakeBusy=false;
+
+function newSnakeState(count){
+ return {
+  positions:new Array(count).fill(0),
+  turn:0,lastRoll:0,winner:-1,started:true
+ };
+}
+function startSnakeLocal(){
+ snakeMode="local";
+ const count=Number($("snakePlayersCount").value)||2;
+ snakePlayersList=[];
+ for(let i=0;i<count;i++){
+  snakePlayersList.push({uid:"local"+i,name:"اللاعب "+(i+1)});
+ }
+ mySnakeIndex=-1;
+ snakeState=newSnakeState(count);
+ showScreen("snakeScreen");
+ renderSnake();
+ bumpTask("playSide");
+}
+function startSnakeComputer(){
+ snakeMode="computer";
+ snakePlayersList=[{uid:currentUid,name:currentUser},
+  {uid:"computer",name:"الكمبيوتر 🤖"}];
+ mySnakeIndex=0;
+ snakeState=newSnakeState(2);
+ showScreen("snakeScreen");
+ renderSnake();
+ bumpTask("playSide");
+}
+async function createSnakeRoom(){
+ const code=makeRoomCode();
+ await createSnakeRoomWithCode(code);
+ $("snakeMsg").textContent="رمز غرفتك: "+code;
+}
+async function createSnakeRoomWithCode(code){
+ snakeMode="online";
+ snakeCode=code;
+ mySnakeIndex=0;
+ snakePlayersList=[{uid:currentUid,name:currentUser}];
+ const count=Number($("snakePlayersCount").value)||2;
+ snakeState=newSnakeState(count);
+ snakeState.started=false;
+ await db.collection("snakeRooms").doc(code).set({
+  hostUid:currentUid,
+  players:snakePlayersList,
+  maxPlayers:count,
+  state:snakeState,status:"waiting",createdAt:Date.now()
+ });
+ showScreen("snakeScreen");
+ listenSnakeRoom(code);
+ listenChat("snakeRooms",code,"snakeChat");
+ renderSnake();
+}
+async function joinSnakeRoom(){
+ const code=$("snakeCode").value.trim().toUpperCase();
+ if(!code){$("snakeMsg").textContent="اكتب رمز الغرفة";return;}
+ const ref=db.collection("snakeRooms").doc(code);
+ const snap=await ref.get();
+ if(!snap.exists){$("snakeMsg").textContent="مفيش غرفة بالرمز ده";return;}
+ const d=snap.data();
+ let players=d.players||[];
+ let idx=players.findIndex(function(p){return p.uid===currentUid;});
+ if(idx===-1){
+  if(players.length>=(d.maxPlayers||2)){
+   $("snakeMsg").textContent="الغرفة مليانة";
+   return;
+  }
+  players.push({uid:currentUid,name:currentUser});
+  idx=players.length-1;
+  const state=d.state;
+  if(players.length>=(d.maxPlayers||2))state.started=true;
+  await ref.update({players:players,state:state,
+   status:state.started?"playing":"waiting"});
+ }
+ snakeMode="online";
+ snakeCode=code;
+ mySnakeIndex=idx;
+ showScreen("snakeScreen");
+ listenSnakeRoom(code);
+ listenChat("snakeRooms",code,"snakeChat");
+}
+function listenSnakeRoom(code){
+ if(unsubSnake)unsubSnake();
+ unsubSnake=db.collection("snakeRooms").doc(code)
+  .onSnapshot(function(snap){
+   if(!snap.exists)return;
+   const d=snap.data();
+   snakePlayersList=d.players||[];
+   snakeState=d.state;
+   renderSnake();
+  },function(e){console.log(e);});
+}
+async function pushSnakeState(){
+ if(snakeMode!=="online"||!snakeCode){
+  renderSnake();
+  return;
+ }
+ await db.collection("snakeRooms").doc(snakeCode)
+  .update({state:snakeState,players:snakePlayersList});
+}
+function snakePlayerName(i){
+ return snakePlayersList[i]?snakePlayersList[i].name:("اللاعب "+(i+1));
+}
+function renderSnake(){
+ if(!snakeState){
+  snakeState=newSnakeState(2);
+  snakePlayersList=[{name:"اللاعب 1"},{name:"اللاعب 2"}];
+ }
+ const s=snakeState;
+ $("snakeDice").textContent=DICE_FACES[s.lastRoll||0];
+ $("snakePlayers").innerHTML=s.positions.map(function(pos,i){
+  return '<div class="row"><span>'+(s.turn===i&&s.winner===-1?"👉 ":"")+
+   SNAKE_TOKENS[i]+" "+esc(snakePlayerName(i))+
+   '</span><b>خانة '+pos+"</b></div>";
+ }).join("");
+ if(!s.started){
+  $("snakeStatus").textContent="مستني اللاعبين يكملوا، الرمز: "+snakeCode+
+   " ("+snakePlayersList.length+" دخلوا)";
+ }else if(s.winner>=0){
+  $("snakeStatus").textContent=snakePlayerName(s.winner)+" وصل 100 وكسب 🏆";
+ }else{
+  $("snakeStatus").textContent="دور "+snakePlayerName(s.turn)+
+   (snakeMode==="online"?(mySnakeIndex===s.turn?", دورك":", مستنيه"):"");
+ }
+ let html="";
+ for(let row=9;row>=0;row--){
+  const cols=row%2===0?[0,1,2,3,4,5,6,7,8,9]:[9,8,7,6,5,4,3,2,1,0];
+  cols.forEach(function(col){
+   const num=row*10+col+1;
+   let mark="",dest="";
+   if(LADDERS[num]){mark="🪜";dest="→"+LADDERS[num];}
+   if(SNAKES[num]){mark="🐍";dest="→"+SNAKES[num];}
+   if(num===100)mark="🏆";
+   if(num===1)mark="🏁";
+   let tokens="";
+   s.positions.forEach(function(pos,i){
+    if(pos===num)tokens+=SNAKE_TOKENS[i];
+   });
+   const bg=SNAKE_COLORS[(row+col)%SNAKE_COLORS.length];
+   html+='<div class="snakeCell'+(num===1?" startCell":"")+
+    (num===100?" finishCell":"")+'" style="background:'+bg+'">'+
+    '<span class="num">'+num+"</span>"+
+    '<span class="mark">'+mark+"</span>"+
+    '<span class="dest">'+dest+"</span>"+
+    '<span class="token">'+tokens+"</span></div>";
+  });
+ }
+ $("snakeBoard").innerHTML=html;
+}
+async function rollSnake(){
+ const s=snakeState;
+ if(!s||s.winner>=0||!s.started||snakeBusy)return;
+ if(snakeMode==="online"&&mySnakeIndex!==s.turn){
+  toast("مش دورك");
+  return;
+ }
+ if(snakeMode==="computer"&&s.turn===1){
+  toast("دور الكمبيوتر");
+  return;
+ }
+ await doSnakeRoll();
+}
+async function doSnakeRoll(){
+ const s=snakeState;
+ snakeBusy=true;
+ const roll=1+Math.floor(Math.random()*6);
+ s.lastRoll=roll;
+ beep(300+roll*60,0.1);
+ let pos=s.positions[s.turn]+roll;
+ if(pos>100)pos=100-(pos-100);
+ s.positions[s.turn]=pos;
+ renderSnake();
+ await new Promise(function(r){setTimeout(r,450);});
+ if(LADDERS[pos]){
+  s.positions[s.turn]=LADDERS[pos];
+  toast("🪜 طلع سلم لخانة "+LADDERS[pos]);
+  soundWin();
+ }else if(SNAKES[pos]){
+  s.positions[s.turn]=SNAKES[pos];
+  toast("🐍 ثعبان نزله لخانة "+SNAKES[pos]);
+  soundLose();
+ }
+ if(s.positions[s.turn]>=100){
+  s.winner=s.turn;
+  soundWin();
+  if(snakeMode!=="online"||mySnakeIndex===s.turn){
+   if(snakeMode!=="local"||true){
+    addCoins(40,"فوز السلم والثعبان 🐍");
+    bumpTask("winGame");
+   }
+  }
+ }else if(roll!==6){
+  s.turn=(s.turn+1)%s.positions.length;
+ }else{
+  toast("جاب 6، يلعب تاني 🎉");
+ }
+ snakeBusy=false;
+ await pushSnakeState();
+ renderSnake();
+ if(snakeMode==="computer"&&s.winner===-1&&s.turn===1){
+  setTimeout(doSnakeRoll,900);
+ }
+}
+async function resetSnake(){
+ if(snakeMode==="online"){
+  const snap=await db.collection("snakeRooms").doc(snakeCode).get();
+  if(snap.exists&&snap.data().hostUid!==currentUid){
+   toast("صاحب الغرفة بس يقدر يبدأ من جديد");
+   return;
+  }
+ }
+ const count=snakeState?snakeState.positions.length:2;
+ snakeState=newSnakeState(count);
+ if(snakeMode==="online"&&snakePlayersList.length<count){
+  snakeState.started=false;
+ }
+ await pushSnakeState();
+ renderSnake();
+}
+renderSnake();
+// ===== المنتدى =====
+function openForum(){
+ showScreen("forumScreen");
+ loadForum();
+}
+function compressImage(file,maxWidth,quality){
+ return new Promise(function(resolve,reject){
+  const reader=new FileReader();
+  reader.onerror=reject;
+  reader.onload=function(event){
+   const img=new Image();
+   img.onerror=reject;
+   img.onload=function(){
+    let width=img.width,height=img.height;
+    if(width>maxWidth){
+     height=Math.round(height*maxWidth/width);
+     width=maxWidth;
+    }
+    const canvas=document.createElement("canvas");
+    canvas.width=width;
+    canvas.height=height;
+    canvas.getContext("2d").drawImage(img,0,0,width,height);
+    resolve(canvas.toDataURL("image/jpeg",quality));
+   };
+   img.src=event.target.result;
+  };
+  reader.readAsDataURL(file);
+ });
+}
+function youtubeEmbed(url){
+ if(!url)return "";
+ const patterns=[
+  /youtube\.com\/watch\?v=([\w-]{6,})/,
+  /youtu\.be\/([\w-]{6,})/,
+  /youtube\.com\/shorts\/([\w-]{6,})/,
+  /youtube\.com\/embed\/([\w-]{6,})/
+ ];
+ for(const p of patterns){
+  const m=url.match(p);
+  if(m)return "https://www.youtube.com/embed/"+m[1];
+ }
+ return "";
+}
+async function createPost(){
+ const text=$("postText").value.trim().slice(0,2000);
+ const file=$("postFile").files[0];
+ const videoUrl=$("postVideoUrl").value.trim();
+ if(!text&&!file&&!videoUrl){
+  $("postMsg").textContent="اكتب حاجة أو اختر صورة أو حط رابط فيديو";
+  return;
+ }
+ $("postMsg").textContent="جاري النشر...";
+ try{
+  let imageData="";
+  if(file){
+   if(!file.type.startsWith("image/")){
+    $("postMsg").textContent="الملف ده مش صورة";
+    return;
+   }
+   imageData=await compressImage(file,800,0.7);
+   if(imageData.length>900000){
+    imageData=await compressImage(file,500,0.55);
+   }
+  }
+  await db.collection("posts").add({
+   uid:currentUid,
+   author:currentUser,
+   avatar:myAvatar,
+   text:text,
+   image:imageData,
+   videoUrl:videoUrl,
+   likes:[],
+   createdAt:Date.now()
+  });
+  $("postText").value="";
+  $("postFile").value="";
+  $("postVideoUrl").value="";
+  $("postMsg").textContent="اتنشر ✅";
+  toast("اتنشر منشورك 📰");
+  bumpTask("postForum");
+  addXp(8);
+ }catch(e){
+  $("postMsg").textContent="حصلت مشكلة: "+e.message;
+ }
+}
+function loadForum(){
+ if(unsubForum)unsubForum();
+ unsubForum=db.collection("posts")
+  .orderBy("createdAt","desc").limit(40)
+  .onSnapshot(function(snap){
+   if(snap.empty){
+    $("forumPosts").innerHTML=
+     '<div class="card">لسه مفيش منشورات، كن أول واحد ينشر.</div>';
+    return;
+   }
+   let html="";
+   snap.forEach(function(doc){
+    html+=renderPost(doc.id,doc.data());
+   });
+   $("forumPosts").innerHTML=html;
+   snap.forEach(function(doc){
+    loadComments(doc.id);
+   });
+  },function(e){
+   $("forumPosts").innerHTML='<div class="card">مش قادر أحمل المنشورات: '+
+    esc(e.message)+"</div>";
+  });
+}
+function timeAgo(ts){
+ const diff=Date.now()-ts;
+ const mins=Math.floor(diff/60000);
+ if(mins<1)return "دلوقتي";
+ if(mins<60)return "من "+mins+" دقيقة";
+ const hours=Math.floor(mins/60);
+ if(hours<24)return "من "+hours+" ساعة";
+ return "من "+Math.floor(hours/24)+" يوم";
+}
+function renderPost(id,p){
+ const likes=p.likes||[];
+ const liked=likes.includes(currentUid);
+ let media="";
+ if(p.image){
+  media+='<img src="'+p.image+'" alt="صورة المنشور">';
+ }
+ const embed=youtubeEmbed(p.videoUrl||"");
+ if(embed){
+  media+='<div style="position:relative;padding-top:56.25%;margin-top:8px">'+
+   '<iframe src="'+embed+'" style="position:absolute;top:0;left:0;'+
+   'width:100%;height:100%;border:0;border-radius:12px" '+
+   'allowfullscreen></iframe></div>';
+ }else if(p.videoUrl&&/\.mp4($|\?)/i.test(p.videoUrl)){
+  media+='<video controls src="'+esc(p.videoUrl)+'"></video>';
+ }else if(p.videoUrl){
+  media+='<p><a href="'+esc(p.videoUrl)+'" target="_blank" '+
+   'style="color:#0ea5e9">🔗 افتح الرابط</a></p>';
+ }
+ return '<div class="card post">'+
+  '<div class="postHead"><div class="avatar">'+esc(p.avatar||"♟️")+"</div>"+
+  "<div><b>"+esc(p.author||"لاعب")+"</b><br><small>"+
+  timeAgo(p.createdAt||Date.now())+"</small></div></div>"+
+  (p.text?'<div class="postText">'+esc(p.text)+"</div>":"")+
+  media+
+  '<div style="margin-top:10px">'+
+  '<button class="'+(liked?"red":"gray")+'" onclick="toggleLike(\''+id+'\')">'+
+  (liked?"❤️":"🤍")+" "+likes.length+"</button>"+
+  (p.uid===currentUid?
+   '<button class="red" onclick="deletePost(\''+id+'\')">🗑️ حذف</button>':"")+
+  "</div>"+
+  '<div id="comments-'+id+'"></div>'+
+  '<input id="commentInput-'+id+'" placeholder="اكتب تعليق...">'+
+  '<button class="blue wide" onclick="addComment(\''+id+'\')">تعليق</button>'+
+  "</div>";
+}
+async function toggleLike(postId){
+ const ref=db.collection("posts").doc(postId);
+ const snap=await ref.get();
+ if(!snap.exists)return;
+ const p=snap.data();
+ let likes=p.likes||[];
+ if(likes.includes(currentUid)){
+  likes=likes.filter(function(u){return u!==currentUid;});
+ }else{
+  likes.push(currentUid);
+  if(p.uid!==currentUid){
+   notifyUser(p.uid,"❤️ "+currentUser+" عمل لايك على منشورك");
+  }
+ }
+ await ref.update({likes:likes});
+}
+async function deletePost(postId){
+ if(!confirm("متأكد إنك عايز تحذف المنشور؟"))return;
+ await db.collection("posts").doc(postId).delete();
+ toast("اتحذف المنشور");
+}
+function loadComments(postId){
+ db.collection("posts").doc(postId).collection("comments")
+  .orderBy("createdAt","asc").limit(50).get()
+  .then(function(snap){
+   const box=$("comments-"+postId);
+   if(!box)return;
+   let html="";
+   snap.forEach(function(doc){
+    const c=doc.data();
+    html+='<div class="comment"><b>'+esc(c.avatar||"♟️")+" "+
+     esc(c.author)+":</b> "+esc(c.text)+
+     ' <small>'+timeAgo(c.createdAt||Date.now())+"</small></div>";
+   });
+   box.innerHTML=html;
+  }).catch(function(e){console.log(e);});
+}
+async function addComment(postId){
+ const input=$("commentInput-"+postId);
+ const text=input.value.trim().slice(0,500);
+ if(!text){toast("اكتب تعليق الأول");return;}
+ input.value="";
+ await db.collection("posts").doc(postId).collection("comments").add({
+  uid:currentUid,author:currentUser,avatar:myAvatar,
+  text:text,createdAt:Date.now()
+ });
+ const snap=await db.collection("posts").doc(postId).get();
+ if(snap.exists&&snap.data().uid!==currentUid){
+  notifyUser(snap.data().uid,
+   "💬 "+currentUser+" علق على منشورك");
+ }
+ loadComments(postId);
+ addXp(3);
+}
+
+// ===== تشغيل أولي واختصارات =====
+fillBotSelect();
+toggleMode();
+showScreen("authScreen");
+
+document.addEventListener("keydown",function(e){
+ if(e.key!=="Enter")return;
+ const id=document.activeElement?document.activeElement.id:"";
+ if(id==="loginUser"||id==="loginPass")login();
+ else if(id==="regUser"||id==="regPass"||id==="regPass2")register();
+ else if(id==="roomCode")joinChessRoom();
+ else if(id==="connectCode")joinOtherRoom("connect");
+ else if(id==="diceCode")joinOtherRoom("dice");
+ else if(id==="challengeCode")joinOtherRoom("challenge");
+ else if(id==="quizCode")joinQuizRoom();
+ else if(id==="snakeCode")joinSnakeRoom();
+ else if(id==="challengeAnswer")answerChallenge();
+ else if(id==="friendName")addFriend();
+ else if(id.endsWith("ChatInput")){
+  sendChat(id.replace("ChatInput",""));
+ }
+});
+document.addEventListener("visibilitychange",function(){
+ if(!currentUid)return;
+ saveMyFields({
+  online:!document.hidden,
+  lastSeen:Date.now()
+ });
+});
+async function cleanupOldQueue(){
+ try{
+  const snap=await db.collection("matchQueue")
+   .where("status","==","waiting").limit(20).get();
+  const batch=db.batch();
+  let changed=false;
+  snap.forEach(function(doc){
+   if(Date.now()-doc.data().createdAt>180000){
+    batch.update(doc.ref,{status:"expired"});
+    changed=true;
+   }
+  });
+  if(changed)await batch.commit();
+ }catch(e){console.log(e);}
+}
+setInterval(cleanupOldQueue,120000);
+cleanupOldQueue();
+
+// ===== Stockfish الحقيقي من ملفاتك =====
+let sfWorker=null,sfReady=false,sfWaiting=false;
+function initStockfish(){
+ if(sfWorker)return true;
+ try{
+  sfWorker=new Worker("stockfish.js");
+  sfWorker.onmessage=function(e){
+   const line=String(e.data||"");
+   if(line==="uciok"){
+    sfWorker.postMessage("isready");
+   }
+   if(line==="readyok"){
+    sfReady=true;
+   }
+   if(line.startsWith("bestmove")){
+    const parts=line.split(" ");
+    const uci=parts[1];
+    sfWaiting=false;
+    if(!uci||uci==="(none)"||!game||gameOver)return;
+    const move=game.move({
+     from:uci.slice(0,2),
+     to:uci.slice(2,4),
+     promotion:uci[4]||"q"
+    });
+    if(!move)return;
+    lastMove=move;
+    if(move.captured)soundCapture();else soundMove();
+    renderBoard();
+    if(checkGameEnd())return;
+    updateChessStatus();
+    if(game.in_check())soundCheck();
+   }
+  };
+  sfWorker.onerror=function(){
+   sfWorker=null;sfReady=false;sfWaiting=false;
+   toast("Stockfish مشتغلش، البوت هيلعب بالمحرك الداخلي");
+   minimaxBotMove();
+  };
+  sfWorker.postMessage("uci");
+  return true;
+ }catch(e){
+  sfWorker=null;
+  return false;
+ }
+}
+function stockfishMove(){
+ if(!initStockfish())return false;
+ const skill=currentBot.rating>=2600?20:15;
+ const depth=currentBot.rating>=2600?16:12;
+ const send=function(){
+  sfWaiting=true;
+  sfWorker.postMessage("setoption name Skill Level value "+skill);
+  sfWorker.postMessage("position fen "+game.fen());
+  sfWorker.postMessage("go depth "+depth);
+  setTimeout(function(){
+   if(sfWaiting){
+    sfWaiting=false;
+    try{sfWorker.postMessage("stop");}catch(e){}
+   }
+  },6000);
+ };
+ if(sfReady){
+  send();
+ }else{
+  let tries=0;
+  const wait=setInterval(function(){
+   tries++;
+   if(sfReady){
+    clearInterval(wait);
+    send();
+   }else if(tries>60){
+    clearInterval(wait);
+    toast("Stockfish اتأخر، البوت هيلعب بالمحرك الداخلي");
+    minimaxBotMove();
+   }
+  },150);
+ }
+ return true;
+}
+function minimaxBotMove(){
+ if(!game||gameOver||chessMode!=="bot")return;
+ if(game.turn()===myColor)return;
+ const move=findBestMove(game,currentBot?currentBot.depth:2,
+  currentBot?currentBot.blunder:0.1);
+ if(!move)return;
+ const played=game.move(move);
+ lastMove=played;
+ if(played.captured)soundCapture();else soundMove();
+ renderBoard();
+ if(checkGameEnd())return;
+ updateChessStatus();
+ if(game.in_check())soundCheck();
+}
+function botMove(){
+ if(!game||gameOver||chessMode!=="bot")return;
+ if(game.turn()===myColor)return;
+ if(currentBot&&currentBot.rating>=2200){
+  $("status").textContent="🐉 "+currentBot.name+" بيفكر بـ Stockfish...";
+  if(stockfishMove())return;
+ }
+ minimaxBotMove();
+}
+
+// ===== بوتات Stockfish العالية =====
+BOTS.push(
+ {name:"الإمبراطور 👑",rating:2800,depth:4,blunder:0},
+ {name:"إله الشطرنج ⚡",rating:3000,depth:4,blunder:0},
+ {name:"الوحش الأعظم الحقيقي 💀",rating:3200,depth:4,blunder:0}
+);
+fillBotSelect();
+
+// ===== ضبط قوة Stockfish بالتقييم الحقيقي =====
+function stockfishMove(){
+ if(!initStockfish())return false;
+ const rating=currentBot.rating;
+ let depth=12,movetime=3000;
+ if(rating>=3200){depth=24;movetime=8000;}
+ else if(rating>=3000){depth=20;movetime=6000;}
+ else if(rating>=2800){depth=18;movetime=5000;}
+ else if(rating>=2600){depth=16;movetime=4000;}
+ const send=function(){
+  sfWaiting=true;
+  if(rating>=3200){
+   sfWorker.postMessage("setoption name UCI_LimitStrength value false");
+   sfWorker.postMessage("setoption name Skill Level value 20");
+  }else{
+   sfWorker.postMessage("setoption name UCI_LimitStrength value true");
+   sfWorker.postMessage("setoption name UCI_Elo value "+rating);
+  }
+  sfWorker.postMessage("position fen "+game.fen());
+  sfWorker.postMessage("go depth "+depth+" movetime "+movetime);
+  setTimeout(function(){
+   if(sfWaiting){
+    sfWaiting=false;
+    try{sfWorker.postMessage("stop");}catch(e){}
+   }
+  },movetime+4000);
+ };
+ if(sfReady){
+  send();
+ }else{
+  let tries=0;
+  const wait=setInterval(function(){
+   tries++;
+   if(sfReady){
+    clearInterval(wait);
+    send();
+   }else if(tries>60){
+    clearInterval(wait);
+    toast("Stockfish اتأخر، البوت هيلعب بالمحرك الداخلي");
+    minimaxBotMove();
+   }
+  },150);
+ }
+ return true;
+}
+
+// ===== المعالج الخارق للمحرك الداخلي =====
+let engineNodes=0;
+function orderMoves(g){
+ const moves=g.moves({verbose:true});
+ const val={p:100,n:320,b:330,r:500,q:900,k:0};
+ moves.sort(function(a,b){
+  const sa=(a.captured?10*val[a.captured]-val[a.piece]/10:0)+
+   (a.promotion?900:0);
+  const sb=(b.captured?10*val[b.captured]-val[b.piece]/10:0)+
+   (b.promotion?900:0);
+  return sb-sa;
+ });
+ return moves;
+}
+function quiescence(g,alpha,beta){
+ engineNodes++;
+ const stand=evaluateBoard(g);
+ const maximizing=g.turn()==="w";
+ if(maximizing){
+  if(stand>=beta)return beta;
+  if(stand>alpha)alpha=stand;
+ }else{
+  if(stand<=alpha)return alpha;
+  if(stand<beta)beta=stand;
+ }
+ const moves=orderMoves(g).filter(function(m){
+  return m.captured||m.promotion;
+ });
+ for(const m of moves){
+  g.move(m);
+  const score=quiescence(g,alpha,beta);
+  g.undo();
+  if(maximizing){
+   if(score>=beta)return beta;
+   if(score>alpha)alpha=score;
+  }else{
+   if(score<=alpha)return alpha;
+   if(score<beta)beta=score;
+  }
+ }
+ return maximizing?alpha:beta;
+}
+function alphaBetaPro(g,depth,alpha,beta){
+ engineNodes++;
+ if(g.in_checkmate()){
+  return g.turn()==="w"?-99999-depth:99999+depth;
+ }
+ if(g.in_draw()||g.in_stalemate()||g.insufficient_material())return 0;
+ if(depth===0)return quiescence(g,alpha,beta);
+ const moves=orderMoves(g);
+ if(g.turn()==="w"){
+  let best=-Infinity;
+  for(const m of moves){
+   g.move(m);
+   best=Math.max(best,alphaBetaPro(g,depth-1,alpha,beta));
+   g.undo();
+   alpha=Math.max(alpha,best);
+   if(beta<=alpha)break;
+  }
+  return best;
+ }else{
+  let best=Infinity;
+  for(const m of moves){
+   g.move(m);
+   best=Math.min(best,alphaBetaPro(g,depth-1,alpha,beta));
+   g.undo();
+   beta=Math.min(beta,best);
+   if(beta<=alpha)break;
+  }
+  return best;
+ }
+}
+function findBestMove(g,depth,blunder){
+ const moves=orderMoves(g);
+ if(!moves.length)return null;
+ if(Math.random()<blunder){
+  return moves[Math.floor(Math.random()*moves.length)];
+ }
+ engineNodes=0;
+ const start=Date.now();
+ const realDepth=depth>=4?4:depth;
+ const maximizing=g.turn()==="w";
+ let bestMove=moves[0];
+ let bestScore=maximizing?-Infinity:Infinity;
+ let alpha=-Infinity,beta=Infinity;
+ for(const m of moves){
+  g.move(m);
+  const score=alphaBetaPro(g,realDepth-1,alpha,beta);
+  g.undo();
+  if(maximizing){
+   if(score>bestScore){bestScore=score;bestMove=m;}
+   alpha=Math.max(alpha,bestScore);
+  }else{
+   if(score<bestScore){bestScore=score;bestMove=m;}
+   beta=Math.min(beta,bestScore);
+  }
+ }
+ window.lastEngineInfo={
+  nodes:engineNodes,
+  ms:Date.now()-start,
+  depth:realDepth
+ };
+ return bestMove;
+}
+function minimaxBotMove(){
+ if(!game||gameOver||chessMode!=="bot")return;
+ if(game.turn()===myColor)return;
+ const move=findBestMove(game,currentBot?currentBot.depth:2,
+  currentBot?currentBot.blunder:0.1);
+ if(!move)return;
+ const played=game.move(move);
+ lastMove=played;
+ if(played.captured)soundCapture();else soundMove();
+ renderBoard();
+ if(checkGameEnd())return;
+ updateChessStatus();
+ if(window.lastEngineInfo){
+  $("status").textContent+=" | حلل "+
+   window.lastEngineInfo.nodes.toLocaleString()+
+   " وضعية في "+window.lastEngineInfo.ms+"ms 🧠";
+ }
+ if(game.in_check())soundCheck();
+}
+</script>
+</body>
+</html>
